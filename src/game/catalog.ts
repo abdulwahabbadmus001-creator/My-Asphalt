@@ -27,6 +27,7 @@ export const CLASS_COLORS: Record<CarClass, { bg: string; text: string; border: 
   B: { bg: '#45280c', text: '#fcd34d', border: '#f59e0b' },
   S: { bg: '#4c1138', text: '#f0abfc', border: '#d946ef' },
   HYPER: { bg: '#4c0519', text: '#fde047', border: '#f43f5e' },
+  TRUCK: { bg: '#422006', text: '#fed7aa', border: '#f97316' },
 };
 
 export const PAINT_SWATCHES: { name: string; hex: string }[] = [
@@ -464,6 +465,116 @@ export const CAR_CATALOG: Record<CarId, CarSpec> = {
       underglowColor: '#d946ef',
     },
   },
+  hilux_dakar: {
+    id: 'hilux_dakar',
+    name: 'Toyota Hilux GR Sport',
+    carClass: 'TRUCK',
+    category: 'Dakar Spec Off-Road Pickup',
+    brandOrigin: 'Toyota City • Japan',
+    engineType: 'muscle-v8',
+    engineLabel: '3.4L V6 TWIN-TURBO DAKAR',
+    secondaryColor: '#0f172a',
+    silhouette: 'hilux_dakar',
+    tagline: 'Lifted Dakar rally suspension, snorkel intake, roll bar, and agile desert sand handling.',
+    price: 9500,
+    basePowerRating: 1980,
+    baseStats: { topSpeed: 68, acceleration: 76, handling: 82, nitro: 84 },
+    defaultCustomization: {
+      bodyColor: '#dc2626',
+      finish: 'matte',
+      rimColor: '#18181b',
+      caliperColor: '#ef4444',
+      underglowColor: '#f97316',
+    },
+  },
+  cybertruck_beast: {
+    id: 'cybertruck_beast',
+    name: 'Tesla Cybertruck Cyberbeast',
+    carClass: 'TRUCK',
+    category: 'Armored Tri-Motor Electric Truck',
+    brandOrigin: 'Austin • USA',
+    engineType: 'w16-quad-turbo',
+    engineLabel: 'TRI-MOTOR 845HP EXOSKELETON',
+    secondaryColor: '#334155',
+    silhouette: 'cybertruck_beast',
+    tagline: 'Stainless-steel geometric wedge, full-width LED lightbars, instant torque, and armored chassis.',
+    price: 18500,
+    basePowerRating: 2650,
+    baseStats: { topSpeed: 78, acceleration: 94, handling: 76, nitro: 88 },
+    defaultCustomization: {
+      bodyColor: '#cbd5e1',
+      finish: 'metallic',
+      rimColor: '#0f172a',
+      caliperColor: '#ef4444',
+      underglowColor: '#22d3ee',
+    },
+  },
+  f150_raptor_r: {
+    id: 'f150_raptor_r',
+    name: 'Ford F-150 Raptor R',
+    carClass: 'TRUCK',
+    category: 'Supercharged V8 Trophy Truck',
+    brandOrigin: 'Dearborn • USA',
+    engineType: 'muscle-v8',
+    engineLabel: '5.2L V8 SUPERCHARGED 720HP',
+    secondaryColor: '#18181b',
+    silhouette: 'f150_raptor_r',
+    tagline: 'Wide-body desert trophy truck with flared fenders, skid plates, and high side-shunt knockback.',
+    price: 14500,
+    basePowerRating: 2380,
+    baseStats: { topSpeed: 74, acceleration: 82, handling: 78, nitro: 86 },
+    defaultCustomization: {
+      bodyColor: '#f97316',
+      finish: 'metallic',
+      rimColor: '#18181b',
+      caliperColor: '#facc15',
+      underglowColor: '#f97316',
+    },
+  },
+  ram_trx_havoc: {
+    id: 'ram_trx_havoc',
+    name: 'RAM 1500 TRX Havoc',
+    carClass: 'TRUCK',
+    category: 'Heavyweight Hellcat Pickup',
+    brandOrigin: 'Auburn Hills • USA',
+    engineType: 'muscle-v8',
+    engineLabel: '6.2L HELLCAT V8 702HP',
+    secondaryColor: '#090b10',
+    silhouette: 'ram_trx_havoc',
+    tagline: 'Brutal heavyweight brawler built for devastating ramming takedowns and smashing barriers.',
+    price: 16200,
+    basePowerRating: 2490,
+    baseStats: { topSpeed: 75, acceleration: 84, handling: 74, nitro: 90 },
+    defaultCustomization: {
+      bodyColor: '#eab308',
+      finish: 'gloss',
+      rimColor: '#0f172a',
+      caliperColor: '#ef4444',
+      underglowColor: '#f59e0b',
+    },
+  },
+  amg_g63_6x6: {
+    id: 'amg_g63_6x6',
+    name: 'Mercedes-AMG G63 6x6',
+    carClass: 'TRUCK',
+    category: 'Six-Wheeled Armored Titan',
+    brandOrigin: 'Affalterbach • Germany',
+    engineType: 'wagon-v8',
+    engineLabel: '5.5L BITURBO V8 6x6 TITAN',
+    secondaryColor: '#111827',
+    silhouette: 'amg_g63_6x6',
+    tagline: 'Three-axle six-wheel drive monster with maximum chassis armor and unstoppable momentum.',
+    price: 29000,
+    basePowerRating: 3120,
+    baseStats: { topSpeed: 79, acceleration: 85, handling: 76, nitro: 94 },
+    defaultCustomization: {
+      bodyColor: '#1e293b',
+      finish: 'matte',
+      rimColor: '#facc15',
+      caliperColor: '#ef4444',
+      underglowColor: '#38bdf8',
+    },
+  },
 };
 
 export const CAR_ORDER: CarId[] = [
@@ -485,6 +596,11 @@ export const CAR_ORDER: CarId[] = [
   'molsheim_chiron',
   'angelholm_jesko',
   'molsheim_bolide',
+  'hilux_dakar',
+  'cybertruck_beast',
+  'f150_raptor_r',
+  'ram_trx_havoc',
+  'amg_g63_6x6',
 ];
 
 // ==================== 5 EQUIPABLE CAR TOOLS ====================
@@ -685,6 +801,46 @@ export const TRACK_CATALOG: Record<TrackId, TrackSpec> = {
     weatherLabel: 'Black-Ice Peaks',
     description: 'High-altitude glacier switchbacks with glossy black-ice patches, pine forests, and crisp alpine fog.',
   },
+  desert_dunes: {
+    id: 'desert_dunes',
+    name: 'Sahara Desert Dunes',
+    subtitle: 'Desert Sand & Oasis',
+    laps: 3,
+    roadWidth: 24,
+    accentHex: '#f59e0b',
+    weatherLabel: 'Sandstorm Haze',
+    description: 'Rolling golden sand dunes, packed dirt off-road stretches, oasis palms, and wooden stunt ramps.',
+  },
+  market_side: {
+    id: 'market_side',
+    name: 'Open-Air Market Road',
+    subtitle: 'Bustling Market Corridor',
+    laps: 3,
+    roadWidth: 23,
+    accentHex: '#eab308',
+    weatherLabel: 'Market Rush',
+    description: 'Vibrant street-market stalls, overhead footbridges, parked danfo vans, and destructible produce crates.',
+  },
+  container_port: {
+    id: 'container_port',
+    name: 'Atlantic Container Port',
+    subtitle: 'Shipyard & Cranes',
+    laps: 3,
+    roadWidth: 23,
+    accentHex: '#06b6d4',
+    weatherLabel: 'Dockside Waters',
+    description: 'Towering 40ft shipping containers, gantry cranes, and open harbor edges for splashdown ring-outs.',
+  },
+  rainforest_highway: {
+    id: 'rainforest_highway',
+    name: 'Tropical Rainforest Highway',
+    subtitle: 'Emerald Canopy',
+    laps: 3,
+    roadWidth: 22,
+    accentHex: '#10b981',
+    weatherLabel: 'Misty Jungle',
+    description: 'Lush tropical forest expressway with timber suspension bridges, damp asphalt curves, and sunbeams.',
+  },
 };
 
 export function normalizeTrackId(raw: string | null | undefined): TrackId {
@@ -701,6 +857,14 @@ export function normalizeTrackId(raw: string | null | undefined): TrackId {
     case 'alpine':
     case 'alpine_peak':
       return 'alpine';
+    case 'desert_dunes':
+      return 'desert_dunes';
+    case 'market_side':
+      return 'market_side';
+    case 'container_port':
+      return 'container_port';
+    case 'rainforest_highway':
+      return 'rainforest_highway';
     default:
       return 'coastal';
   }
@@ -859,7 +1023,16 @@ export const CUP_BOSSES: Record<TournamentId, CupBossSpec> = {
   },
 };
 
-export const TRACK_ORDER: TrackId[] = ['coastal', 'desert', 'night', 'alpine'];
+export const TRACK_ORDER: TrackId[] = [
+  'coastal',
+  'desert',
+  'night',
+  'alpine',
+  'desert_dunes',
+  'market_side',
+  'container_port',
+  'rainforest_highway',
+];
 
 // ==================== 8 PROGRESSIVE CAREER TOURNAMENTS (24 RACES) ====================
 
@@ -896,7 +1069,7 @@ export const TOURNAMENT_CATALOG: Record<TournamentId, TournamentSpec> = {
     id: 'canyon_velocity',
     order: 3,
     name: 'Canyon Velocity',
-    allowedClasses: ['C', 'B', 'S', 'HYPER'],
+    allowedClasses: ['C', 'B', 'S', 'HYPER', 'TRUCK'],
     classLabel: 'Class C+',
     minPowerRating: 1750,
     tracks: ['desert', 'alpine', 'desert'],
@@ -1081,6 +1254,7 @@ export function getUpgradeCost(carId: CarId, currentLevel: number): number {
     B: 2.35,
     S: 3.4,
     HYPER: 4.4,
+    TRUCK: 2.6,
   };
   return Math.round(400 * currentLevel * classFactor[spec.carClass]);
 }

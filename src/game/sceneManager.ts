@@ -981,6 +981,7 @@ export class GameSceneManager {
     trackId: TrackId;
     weatherTime?: WeatherTimeOfDay;
     dailyMutator?: DailyMutatorId;
+    rivalIds?: string[];
     profile: PlayerProfile;
     tournamentId?: TournamentId;
     raceIndex?: number;

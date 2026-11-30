@@ -6,6 +6,7 @@ import type { RaceResultSummary } from '../game/types';
 interface PodiumScreenProps {
   summary: RaceResultSummary;
   onShareGhostCode?: () => Promise<string | null>;
+  onNextRandomRace?: () => void;
   onNextRace: () => void;
   onRetryRace: () => void;
   onOpenPhotoMode: () => void;
@@ -27,6 +28,7 @@ function formatTime(sec: number | null): string {
 export function PodiumScreen({
   summary,
   onShareGhostCode,
+  onNextRandomRace,
   onNextRace,
   onRetryRace,
   onOpenPhotoMode,
@@ -72,8 +74,13 @@ export function PodiumScreen({
               Total Payout
             </div>
             <div className="font-telemetry text-2xl font-black text-amber-400">
-              +${summary.totalCashEarned.toLocaleString()}
+              +₦{summary.totalCashEarned.toLocaleString()}
             </div>
+            {typeof summary.starsEarned === 'number' && (
+              <div className="text-xs font-black text-yellow-300">
+                {'★'.repeat(summary.starsEarned)}{'☆'.repeat(Math.max(0, 3 - summary.starsEarned))}
+              </div>
+            )}
           </div>
           {st.stuntMultiplier > 1 && (
             <div className="rounded-lg border border-fuchsia-400/60 bg-fuchsia-950/60 px-2.5 py-1 text-center">
@@ -328,14 +335,26 @@ export function PodiumScreen({
               <ArrowRight className="h-4 w-4" />
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={summary.mode === 'tournament' ? onOpenCareer : onRetryRace}
-              className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-fuchsia-600 px-6 py-2.5 text-sm font-black uppercase tracking-wider text-white shadow-lg transition hover:brightness-110"
-            >
-              <Flag className="h-4 w-4" />
-              <span>{summary.mode === 'tournament' ? 'Career Ladder' : 'Race Again'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {onNextRandomRace && summary.mode !== 'tournament' && (
+                <button
+                  type="button"
+                  onClick={onNextRandomRace}
+                  className="flex items-center gap-2 whitespace-nowrap rounded-xl border border-cyan-400 bg-cyan-500/25 px-5 py-2.5 text-sm font-black uppercase tracking-wider text-cyan-100 shadow-lg transition hover:bg-cyan-500/40"
+                >
+                  <span>Next Random Race</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={summary.mode === 'tournament' ? onOpenCareer : onRetryRace}
+                className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-fuchsia-600 px-6 py-2.5 text-sm font-black uppercase tracking-wider text-white shadow-lg transition hover:brightness-110"
+              >
+                <Flag className="h-4 w-4" />
+                <span>{summary.mode === 'tournament' ? 'Career Ladder' : 'Race Again'}</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

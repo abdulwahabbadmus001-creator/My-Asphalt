@@ -79,6 +79,9 @@ interface SilhouetteProfile {
   engineBay?: EngineBayType;
   isWagon?: boolean;
   isFastback?: boolean;
+  isTruck?: boolean;
+  hasSixWheels?: boolean;
+  isCybertruck?: boolean;
   hasHoodScoop?: boolean;
   hasRallyPod?: boolean;
   hasWideFenders?: boolean;
@@ -458,6 +461,91 @@ const SILHOUETTES: Record<CarId, SilhouetteProfile> = {
     hasRoofSnorkel: true,
     hasDivePlanes: true,
     hasFin: true,
+    hasWideFenders: true,
+  },
+  hilux_dakar: {
+    bodyWidth: 2.14,
+    noseZ: 2.38,
+    tailZ: -2.38,
+    hoodY: 1.02,
+    roofY: 1.62,
+    roofStartZ: 0.62,
+    roofEndZ: -0.68,
+    spoilerHeight: 0.14,
+    wheelRadius: 0.45,
+    wheelWidth: 0.36,
+    frontAxleZ: 1.48,
+    rearAxleZ: -1.48,
+    isTruck: true,
+    hasWideFenders: true,
+  },
+  cybertruck_beast: {
+    bodyWidth: 2.22,
+    noseZ: 2.54,
+    tailZ: -2.48,
+    hoodY: 1.06,
+    roofY: 1.68,
+    roofStartZ: 0.42,
+    roofEndZ: -1.18,
+    spoilerHeight: 0.08,
+    wheelRadius: 0.47,
+    wheelWidth: 0.38,
+    frontAxleZ: 1.58,
+    rearAxleZ: -1.52,
+    isTruck: true,
+    isCybertruck: true,
+    headlightStyle: 'standard',
+    taillightStyle: 'lightbar',
+  },
+  f150_raptor_r: {
+    bodyWidth: 2.24,
+    noseZ: 2.5,
+    tailZ: -2.46,
+    hoodY: 1.08,
+    roofY: 1.68,
+    roofStartZ: 0.65,
+    roofEndZ: -0.75,
+    spoilerHeight: 0.14,
+    wheelRadius: 0.47,
+    wheelWidth: 0.39,
+    frontAxleZ: 1.54,
+    rearAxleZ: -1.52,
+    isTruck: true,
+    hasWideFenders: true,
+    hasHoodScoop: true,
+  },
+  ram_trx_havoc: {
+    bodyWidth: 2.26,
+    noseZ: 2.52,
+    tailZ: -2.48,
+    hoodY: 1.1,
+    roofY: 1.7,
+    roofStartZ: 0.64,
+    roofEndZ: -0.78,
+    spoilerHeight: 0.14,
+    wheelRadius: 0.48,
+    wheelWidth: 0.4,
+    frontAxleZ: 1.56,
+    rearAxleZ: -1.54,
+    isTruck: true,
+    hasWideFenders: true,
+    hasHoodScoop: true,
+  },
+  amg_g63_6x6: {
+    bodyWidth: 2.24,
+    noseZ: 2.65,
+    tailZ: -2.65,
+    hoodY: 1.12,
+    roofY: 1.76,
+    roofStartZ: 0.68,
+    roofEndZ: -0.82,
+    spoilerHeight: 0.12,
+    wheelRadius: 0.47,
+    wheelWidth: 0.38,
+    frontAxleZ: 1.68,
+    rearAxleZ: -1.08,
+    isTruck: true,
+    hasSixWheels: true,
     hasWideFenders: true,
   },
 };
@@ -916,6 +1004,32 @@ export function buildCarRig(
     cap.position.set(side * (profile.bodyWidth * 0.54), profile.hoodY + 0.17, profile.roofStartZ + 0.09);
     cap.rotation.y = side * 0.14;
     chassisGroup.add(cap);
+  }
+
+  // Off-Road Pickup Truck & Cybertruck Features (Bull-Bar, Open Cargo Bed, Roll Cage)
+  if (profile.isTruck) {
+    const bullBar = new THREE.Mesh(
+      new THREE.BoxGeometry(profile.bodyWidth * 0.88, 0.28, 0.18),
+      carbonMat
+    );
+    bullBar.position.set(0, 0.44, profile.noseZ + 0.08);
+    chassisGroup.add(bullBar);
+
+    if (!profile.isCybertruck) {
+      const bedWell = new THREE.Mesh(
+        new THREE.BoxGeometry(profile.bodyWidth * 0.78, 0.12, Math.abs(profile.roofEndZ - profile.tailZ) * 0.86),
+        carbonMat
+      );
+      bedWell.position.set(0, profile.hoodY + 0.08, (profile.roofEndZ + profile.tailZ) * 0.5);
+      chassisGroup.add(bedWell);
+
+      const rollBar = new THREE.Mesh(
+        new THREE.BoxGeometry(profile.bodyWidth * 0.72, 0.42, 0.14),
+        carbonMat
+      );
+      rollBar.position.set(0, profile.hoodY + 0.3, profile.roofEndZ - 0.14);
+      chassisGroup.add(rollBar);
+    }
   }
 
   const roofCapLen = Math.max(
@@ -1653,6 +1767,12 @@ export function buildCarRig(
     { x: -trackHalf, z: profile.rearAxleZ, isFront: false },
     { x: trackHalf, z: profile.rearAxleZ, isFront: false },
   ];
+  if (profile.hasSixWheels) {
+    wheelPositions.push(
+      { x: -trackHalf, z: profile.rearAxleZ - 0.98, isFront: false },
+      { x: trackHalf, z: profile.rearAxleZ - 0.98, isFront: false }
+    );
+  }
 
   for (const wp of wheelPositions) {
     const wMesh = buildWheelMesh(

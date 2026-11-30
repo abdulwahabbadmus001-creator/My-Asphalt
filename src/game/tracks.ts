@@ -92,6 +92,62 @@ const TRACK_CONTROL_POINTS: Record<TrackId, Vec3Like[]> = {
     { x: 18, y: 2.0, z: 175 },
     { x: 0, y: 0, z: 85 },
   ],
+  // 5. Sahara Desert Dunes
+  desert_dunes: [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 1.5, z: -155 },
+    { x: 75, y: 6.0, z: -265 },
+    { x: 205, y: 4.0, z: -245 },
+    { x: 265, y: 8.5, z: -120 },
+    { x: 190, y: 2.5, z: 0 },
+    { x: 255, y: 5.5, z: 120 },
+    { x: 185, y: 3.0, z: 240 },
+    { x: 65, y: 1.5, z: 250 },
+    { x: -10, y: 0.5, z: 155 },
+    { x: 0, y: 0, z: 85 },
+  ],
+  // 6. Bustling Open-Air Market Road
+  market_side: [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: -165 },
+    { x: -65, y: 1.0, z: -260 },
+    { x: -195, y: 1.5, z: -245 },
+    { x: -245, y: 0.5, z: -120 },
+    { x: -165, y: 0, z: -25 },
+    { x: -235, y: 1.0, z: 95 },
+    { x: -175, y: 1.5, z: 225 },
+    { x: -60, y: 0.5, z: 245 },
+    { x: 12, y: 0, z: 155 },
+    { x: 0, y: 0, z: 85 },
+  ],
+  // 7. Atlantic Container Port
+  container_port: [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: -170 },
+    { x: 80, y: 2.0, z: -275 },
+    { x: 215, y: 2.5, z: -260 },
+    { x: 280, y: 1.0, z: -135 },
+    { x: 200, y: 0.5, z: -20 },
+    { x: 270, y: 1.5, z: 105 },
+    { x: 205, y: 2.0, z: 235 },
+    { x: 75, y: 0.5, z: 250 },
+    { x: 12, y: 0, z: 160 },
+    { x: 0, y: 0, z: 88 },
+  ],
+  // 8. Tropical Rainforest Highway
+  rainforest_highway: [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 1.0, z: -150 },
+    { x: -80, y: 4.5, z: -255 },
+    { x: -200, y: 7.0, z: -225 },
+    { x: -250, y: 5.0, z: -100 },
+    { x: -155, y: 2.5, z: -10 },
+    { x: -230, y: 5.5, z: 105 },
+    { x: -180, y: 6.0, z: 230 },
+    { x: -70, y: 2.5, z: 255 },
+    { x: 15, y: 1.0, z: 165 },
+    { x: 0, y: 0, z: 85 },
+  ],
 };
 
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {

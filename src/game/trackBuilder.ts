@@ -170,7 +170,7 @@ export function buildTrackScene(
   ground.receiveShadow = true;
   group.add(ground);
 
-  if (trackId === 'coastal') {
+  if (trackId === 'coastal' || trackId === 'container_port') {
     const seaGeo = new THREE.PlaneGeometry(1800, 1800, 48, 48);
     oceanMaterial = createOceanShaderMaterial();
     disposables.push(seaGeo, oceanMaterial);
@@ -601,6 +601,129 @@ export function buildTrackScene(
     rocks.count = rIdx;
     mesas.count = mIdx;
     group.add(rocks, mesas);
+  } else if (trackId === 'desert_dunes') {
+    const duneGeo = new THREE.ConeGeometry(24, 14, 7);
+    const duneMat = new THREE.MeshStandardMaterial({ color: 0xd99b43, roughness: 0.96, flatShading: true });
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.45, 7, 6);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+    disposables.push(duneGeo, duneMat, trunkGeo, trunkMat);
+    const count = Math.ceil(track.samples.length / propStep) * 2;
+    const dunes = new THREE.InstancedMesh(duneGeo, duneMat, count);
+    const palms = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.ceil(count / 2));
+    let dIdx = 0;
+    let pIdx = 0;
+    for (let i = 0; i < track.samples.length; i += propStep) {
+      const smp = track.samples[i];
+      for (const side of [-1, 1]) {
+        const dist = barrierOffset + 18 + ((i * 13) % 28);
+        dummy.position.set(smp.pos.x + smp.right.x * side * dist, smp.pos.y + 5, smp.pos.z + smp.right.z * side * dist);
+        dummy.rotation.set(0, i * 0.4, 0);
+        dummy.scale.set(1.4, 0.9 + (i % 3) * 0.35, 1.4);
+        dummy.updateMatrix();
+        dunes.setMatrixAt(dIdx++, dummy.matrix);
+        if (i % (propStep * 2) === 0 && pIdx < palms.count) {
+          dummy.position.set(smp.pos.x + smp.right.x * side * (barrierOffset + 6), smp.pos.y + 3.5, smp.pos.z + smp.right.z * side * (barrierOffset + 6));
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          palms.setMatrixAt(pIdx++, dummy.matrix);
+        }
+      }
+    }
+    dunes.count = dIdx;
+    palms.count = pIdx;
+    group.add(dunes, palms);
+  } else if (trackId === 'market_side') {
+    const stallGeo = new THREE.BoxGeometry(5.5, 3.6, 5.5);
+    const stallMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.72 });
+    const canopyGeo = new THREE.ConeGeometry(3.8, 1.8, 4);
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 });
+    disposables.push(stallGeo, stallMat, canopyGeo, canopyMat);
+    const count = Math.ceil(track.samples.length / propStep) * 2;
+    const stalls = new THREE.InstancedMesh(stallGeo, stallMat, count);
+    const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, count);
+    let idx = 0;
+    for (let i = 0; i < track.samples.length; i += propStep) {
+      const smp = track.samples[i];
+      for (const side of [-1, 1]) {
+        const dist = barrierOffset + 6.5;
+        const px = smp.pos.x + smp.right.x * side * dist;
+        const pz = smp.pos.z + smp.right.z * side * dist;
+        dummy.position.set(px, smp.pos.y + 1.8, pz);
+        dummy.rotation.set(0, Math.atan2(smp.tangent.x, smp.tangent.z), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        stalls.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(px, smp.pos.y + 4.4, pz);
+        dummy.updateMatrix();
+        canopies.setMatrixAt(idx, dummy.matrix);
+        idx++;
+      }
+    }
+    stalls.count = idx;
+    canopies.count = idx;
+    group.add(stalls, canopies);
+  } else if (trackId === 'container_port') {
+    const containerGeo = new THREE.BoxGeometry(6.5, 4.2, 13.5);
+    const containerMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.52, metalness: 0.35 });
+    const craneGeo = new THREE.BoxGeometry(2.5, 28, 2.5);
+    const craneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, metalness: 0.5 });
+    disposables.push(containerGeo, containerMat, craneGeo, craneMat);
+    const count = Math.ceil(track.samples.length / propStep) * 2;
+    const containers = new THREE.InstancedMesh(containerGeo, containerMat, count);
+    const cranes = new THREE.InstancedMesh(craneGeo, craneMat, Math.ceil(count / 3));
+    let cIdx = 0;
+    let crIdx = 0;
+    for (let i = 0; i < track.samples.length; i += propStep) {
+      const smp = track.samples[i];
+      const side = i % (propStep * 2) === 0 ? -1 : 1;
+      const dist = barrierOffset + 9.5;
+      const px = smp.pos.x + smp.right.x * side * dist;
+      const pz = smp.pos.z + smp.right.z * side * dist;
+      dummy.position.set(px, smp.pos.y + 2.1 + (i % 3) * 2.1, pz);
+      dummy.rotation.set(0, Math.atan2(smp.tangent.x, smp.tangent.z), 0);
+      dummy.scale.set(1, 1 + (i % 3) * 0.5, 1);
+      dummy.updateMatrix();
+      containers.setMatrixAt(cIdx++, dummy.matrix);
+      if (i % (propStep * 3) === 0 && crIdx < cranes.count) {
+        dummy.position.set(px, smp.pos.y + 14, pz);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        cranes.setMatrixAt(crIdx++, dummy.matrix);
+      }
+    }
+    containers.count = cIdx;
+    cranes.count = crIdx;
+    group.add(containers, cranes);
+  } else if (trackId === 'rainforest_highway') {
+    const trunkGeo = new THREE.CylinderGeometry(0.45, 0.75, 10, 6);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 });
+    const canopyGeo = new THREE.ConeGeometry(5.2, 11, 7);
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.85, flatShading: true });
+    disposables.push(trunkGeo, trunkMat, canopyGeo, canopyMat);
+    const count = Math.ceil(track.samples.length / propStep) * 2;
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
+    const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, count);
+    let idx = 0;
+    for (let i = 0; i < track.samples.length; i += propStep) {
+      const smp = track.samples[i];
+      for (const side of [-1, 1]) {
+        const dist = barrierOffset + 7 + ((i * 9) % 14);
+        const px = smp.pos.x + smp.right.x * side * dist;
+        const pz = smp.pos.z + smp.right.z * side * dist;
+        dummy.position.set(px, smp.pos.y + 5, pz);
+        dummy.rotation.set(0, i * 0.7, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        trunks.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(px, smp.pos.y + 12, pz);
+        dummy.updateMatrix();
+        canopies.setMatrixAt(idx, dummy.matrix);
+        idx++;
+      }
+    }
+    trunks.count = idx;
+    canopies.count = idx;
+    group.add(trunks, canopies);
   } else if (trackId === 'alpine') {
     const peakGeo = new THREE.ConeGeometry(18, 42, 6);
     const peakMat = new THREE.MeshStandardMaterial({

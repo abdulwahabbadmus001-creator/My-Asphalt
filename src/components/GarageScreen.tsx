@@ -43,7 +43,7 @@ interface GarageScreenProps {
 type GarageTab = 'upgrades' | 'tools' | 'styling';
 type ClassFilter = 'ALL' | CarClass;
 
-const CLASS_FILTER_OPTIONS: ClassFilter[] = ['ALL', 'D', 'C', 'B', 'S', 'HYPER'];
+const CLASS_FILTER_OPTIONS: ClassFilter[] = ['ALL', 'D', 'C', 'B', 'S', 'HYPER', 'TRUCK'];
 
 export function GarageScreen({
   profile,
@@ -75,6 +75,7 @@ export function GarageScreen({
       B: 0,
       S: 0,
       HYPER: 0,
+      TRUCK: 0,
     };
     for (const cid of CAR_ORDER) {
       counts[CAR_CATALOG[cid].carClass] += 1;
@@ -109,7 +110,7 @@ export function GarageScreen({
   };
 
   return (
-    <div className="pointer-events-none safe-area-pad fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-5">
+    <div className="pointer-events-none safe-area-pad compact-landscape-pad fixed inset-0 z-10 flex flex-col justify-between overflow-y-auto p-3 sm:p-5">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-3">
         <div className="pointer-events-auto flex items-center gap-3">
@@ -167,6 +168,30 @@ export function GarageScreen({
                 <h2 className="mt-1 text-lg font-black uppercase italic leading-tight text-white">
                   {spec.name}
                 </h2>
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const idx = filteredCarIds.indexOf(previewCarId);
+                      const prev = filteredCarIds[(idx - 1 + filteredCarIds.length) % filteredCarIds.length];
+                      if (prev) onPreviewCar(prev);
+                    }}
+                    className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-black uppercase text-slate-200 hover:border-cyan-400"
+                  >
+                    ◀ Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const idx = filteredCarIds.indexOf(previewCarId);
+                      const next = filteredCarIds[(idx + 1) % filteredCarIds.length];
+                      if (next) onPreviewCar(next);
+                    }}
+                    className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-black uppercase text-slate-200 hover:border-cyan-400"
+                  >
+                    Next ▶
+                  </button>
+                </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <span className="font-telemetry inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
                     <Flame className="h-3 w-3 text-amber-400" />

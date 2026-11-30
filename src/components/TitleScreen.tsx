@@ -51,6 +51,8 @@ interface TitleScreenProps {
   onOpenDrivers: () => void;
   onOpenLicense: () => void;
   onStartDailyChallenge: () => void;
+  onRandomizedQuickRace: () => void;
+  onCycleCar: (dir: -1 | 1) => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
   onToggleQuality: (q: GraphicsQuality) => void;
@@ -77,6 +79,8 @@ export function TitleScreen({
   onOpenDrivers,
   onOpenLicense,
   onStartDailyChallenge,
+  onRandomizedQuickRace,
+  onCycleCar,
   onToggleMute,
   onToggleMusic,
   onToggleQuality,
@@ -97,7 +101,7 @@ export function TitleScreen({
   const daily = generateDailyChallenge();
 
   return (
-    <div className="pointer-events-none safe-area-pad fixed inset-0 z-10 flex flex-col justify-between overflow-y-auto p-3 sm:p-6">
+    <div className="pointer-events-none safe-area-pad compact-landscape-pad menu-scroll fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-6">
       {/* Top Bar: Title Lockup + Cash & Audio/Graphics Controls */}
       <div className="flex items-start justify-between gap-4">
         {/* Custom SVG Metallic Lockup — wide viewBox so zero clipping */}
@@ -156,7 +160,7 @@ export function TitleScreen({
                 Bankroll
               </div>
               <div className="font-telemetry text-base font-black text-amber-400">
-                ${profile.cash.toLocaleString()}
+                ₦{profile.cash.toLocaleString()}
               </div>
             </div>
             <div className="h-7 w-px bg-slate-700" />
@@ -264,6 +268,22 @@ export function TitleScreen({
               <div className="font-telemetry text-[10px] text-cyan-300">
                 {Math.round(perf.maxSpeedKmh)} KM/H • {tools.length}/5 Tools
               </div>
+              <div className="mt-1 flex items-center justify-end gap-1">
+                <button
+                  type="button"
+                  onClick={() => onCycleCar(-1)}
+                  className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-200 hover:border-cyan-400"
+                >
+                  ◀ Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCycleCar(1)}
+                  className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-200 hover:border-cyan-400"
+                >
+                  Next ▶
+                </button>
+              </div>
             </div>
           </div>
 
@@ -328,29 +348,33 @@ export function TitleScreen({
             </div>
           </div>
 
-          {/* 4-Environment Quick Location Switcher */}
-          <div className="carbon-panel flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-700/90 p-1.5">
+          {/* 8-Environment Quick Location Switcher (Horizontally Scrollable on Mobile) */}
+          <div className="carbon-panel flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-700/90 p-1.5">
             {TRACK_ORDER.map((tid) => {
               const t = TRACK_CATALOG[tid];
               const active = selectedQuickTrack === tid;
+              const shortNames: Record<TrackId, string> = {
+                coastal: 'Marina Coast',
+                desert: 'Red Canyon',
+                night: 'Cyber Metro',
+                alpine: 'Alpine Peak',
+                desert_dunes: 'Desert Dunes',
+                market_side: 'Market Side',
+                container_port: 'Container Port',
+                rainforest_highway: 'Rainforest',
+              };
               return (
                 <button
                   key={tid}
                   type="button"
                   onClick={() => onSelectQuickTrack(tid)}
-                  className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition ${
                     active
                       ? 'bg-cyan-400 text-slate-950 shadow'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  {tid === 'coastal'
-                    ? 'Marina Coast'
-                    : tid === 'desert'
-                      ? 'Red Canyon'
-                      : tid === 'night'
-                        ? 'Cyber Metro'
-                        : 'Alpine Peak'}
+                  {shortNames[tid] ?? t.name}
                   <span className="sr-only">{t.name}</span>
                 </button>
               );
@@ -438,6 +462,15 @@ export function TitleScreen({
             >
               <Trophy className="h-4 w-4 shrink-0 text-amber-400" />
               <span>Career (8 Cups)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onRandomizedQuickRace}
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-cyan-400/80 bg-cyan-500/20 px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-cyan-100 transition hover:bg-cyan-500/35"
+            >
+              <Zap className="h-4 w-4 shrink-0 text-cyan-300" />
+              <span>Random Matchup</span>
             </button>
 
             <button

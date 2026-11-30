@@ -1,4 +1,4 @@
-export type CarClass = 'D' | 'C' | 'B' | 'S' | 'HYPER';
+export type CarClass = 'D' | 'C' | 'B' | 'S' | 'HYPER' | 'TRUCK';
 
 export type EngineType =
   | 'turbo-4'
@@ -26,13 +26,26 @@ export type CarId =
   | 'modena_huayra'
   | 'molsheim_chiron'
   | 'angelholm_jesko'
-  | 'molsheim_bolide';
+  | 'molsheim_bolide'
+  | 'hilux_dakar'
+  | 'cybertruck_beast'
+  | 'f150_raptor_r'
+  | 'ram_trx_havoc'
+  | 'amg_g63_6x6';
 
 export type CarToolId = 'turbo' | 'brakes' | 'aero' | 'nitrous' | 'slicks';
 
 export type DriverId = 'rookie' | 'kenji' | 'elena' | 'marcus' | 'sofia' | 'jax';
 
-export type TrackId = 'coastal' | 'desert' | 'night' | 'alpine';
+export type TrackId =
+  | 'coastal'
+  | 'desert'
+  | 'night'
+  | 'alpine'
+  | 'desert_dunes'
+  | 'market_side'
+  | 'container_port'
+  | 'rainforest_highway';
 
 export type TournamentId =
   | 'rookie_street'
@@ -374,6 +387,7 @@ export interface PlayerProfile {
   hudLayout?: HudLayoutConfig;
   dailyMedals?: Record<string, 'bronze' | 'silver' | 'gold'>;
   lifetimeStats?: DriverLifetimeStats;
+  careerStars?: Record<string, number>;
 }
 
 export interface InputState {
@@ -630,6 +644,8 @@ export interface RaceResultSummary {
   stuntStats: RaceStuntStats;
   driverCashBonus: number;
   tournamentBonusCash: number;
+  repairDeduction?: number;
+  starsEarned?: number;
   totalCashEarned: number;
   unlockedTournamentId: TournamentId | null;
   wonTournamentTrophy: TournamentId | null;

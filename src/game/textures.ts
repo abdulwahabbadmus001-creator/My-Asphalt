@@ -60,6 +60,38 @@ export function createProceduralSkyCubemap(theme: TrackId | 'showroom'): THREE.C
       accentA: '#ffffff',
       accentB: '#bae6fd',
     },
+    desert_dunes: {
+      zenith: '#b45309',
+      mid: '#f59e0b',
+      horizon: '#fef3c7',
+      ground: '#78350f',
+      accentA: '#fffbeb',
+      accentB: '#fcd34d',
+    },
+    market_side: {
+      zenith: '#0369a1',
+      mid: '#38bdf8',
+      horizon: '#fde68a',
+      ground: '#3f3f46',
+      accentA: '#fef08a',
+      accentB: '#fb923c',
+    },
+    container_port: {
+      zenith: '#0f172a',
+      mid: '#0284c7',
+      horizon: '#bae6fd',
+      ground: '#1e293b',
+      accentA: '#ffffff',
+      accentB: '#22d3ee',
+    },
+    rainforest_highway: {
+      zenith: '#065f46',
+      mid: '#10b981',
+      horizon: '#d1fae5',
+      ground: '#064e3b',
+      accentA: '#ecfdf5',
+      accentB: '#6ee7b7',
+    },
   };
 
   const p = palettes[theme];
@@ -309,11 +341,13 @@ export function createAsphaltTexture(trackId: TrackId, maxAniso: number): THREE.
   const baseTone =
     trackId === 'night'
       ? '#10141f'
-      : trackId === 'desert'
+      : trackId === 'desert' || trackId === 'desert_dunes'
         ? '#312c29'
         : trackId === 'alpine'
           ? '#222732'
-          : '#252932';
+          : trackId === 'rainforest_highway'
+            ? '#1c2621'
+            : '#252932';
   ctx.fillStyle = baseTone;
   ctx.fillRect(0, 0, 512, 512);
 
@@ -453,14 +487,25 @@ export function createGroundTexture(trackId: TrackId, maxAniso: number): THREE.C
       ctx.fillStyle = `rgb(${Math.floor(g * 0.56)}, ${g}, ${Math.floor(g * 0.45)})`;
       ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
     }
-  } else if (trackId === 'desert') {
-    ctx.fillStyle = '#a8643a';
+  } else if (trackId === 'desert' || trackId === 'desert_dunes') {
+    ctx.fillStyle = trackId === 'desert_dunes' ? '#d99b43' : '#a8643a';
     ctx.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 8000; i++) {
-      const r = 148 + Math.floor(Math.random() * 54);
-      ctx.fillStyle = `rgb(${r}, ${Math.floor(r * 0.62)}, ${Math.floor(r * 0.38)})`;
+      const r = (trackId === 'desert_dunes' ? 190 : 148) + Math.floor(Math.random() * 54);
+      ctx.fillStyle = `rgb(${r}, ${Math.floor(r * 0.72)}, ${Math.floor(r * 0.36)})`;
       ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
     }
+  } else if (trackId === 'rainforest_highway') {
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 8000; i++) {
+      const g = 70 + Math.floor(Math.random() * 55);
+      ctx.fillStyle = `rgb(${Math.floor(g * 0.32)}, ${g}, ${Math.floor(g * 0.4)})`;
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+    }
+  } else if (trackId === 'market_side' || trackId === 'container_port') {
+    ctx.fillStyle = trackId === 'container_port' ? '#1e293b' : '#27272a';
+    ctx.fillRect(0, 0, 512, 512);
   } else if (trackId === 'alpine') {
     ctx.fillStyle = '#dbeafe';
     ctx.fillRect(0, 0, 512, 512);

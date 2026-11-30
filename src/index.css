@@ -30,6 +30,18 @@
   transform-origin: top left;
 }
 
+.menu-scroll {
+  overflow-y: auto;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-height: 500px) {
+  .compact-landscape-pad {
+    padding: 0.5rem !important;
+  }
+}
+
 .safe-area-pad {
   padding-top: max(0.75rem, env(safe-area-inset-top));
   padding-right: max(0.75rem, env(safe-area-inset-right));

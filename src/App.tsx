@@ -13,10 +13,15 @@ import { generateDailyChallenge } from './game/dailyChallenge';
 import { hapticsEngine } from './game/haptics';
 import { tiltSteering } from './game/tiltSteering';
 import {
+  CAR_ORDER,
   createInitialStandings,
+  normalizeTrackId,
   TOURNAMENT_CATALOG,
   TRACK_CATALOG,
+  TRACK_ORDER,
 } from './game/catalog';
+import { NAMED_RACER_ROSTER } from './game/drivers';
+import { drawFromShuffleBag, loadShuffleBag, saveShuffleBag } from './game/randomizer';
 import { gamepadManager } from './game/gamepad';
 import { OfflineP2PManager, type P2PConnectionStatus } from './game/p2p';
 import { finalizeRaceResults, type RaceWorld } from './game/physics';
@@ -88,10 +93,7 @@ const DEFAULT_PHOTO_SETTINGS: PhotoModeSettings = {
 function getInitialTrackFromUrl(): TrackId {
   if (typeof window === 'undefined') return 'coastal';
   const param = new URLSearchParams(window.location.search).get('track');
-  if (param === 'coastal' || param === 'desert' || param === 'night' || param === 'alpine') {
-    return param;
-  }
-  return 'coastal';
+  return param ? normalizeTrackId(param) : 'coastal';
 }
 
 function computeIsCssLandscapeStage(): boolean {
@@ -106,6 +108,7 @@ interface ActiveRaceConfig {
   trackId: TrackId;
   weatherTime?: WeatherTimeOfDay;
   dailyMutator?: DailyMutatorId;
+  rivalIds?: string[];
   tournamentId?: TournamentId;
   raceIndex?: number;
   remotePeer?: {
@@ -262,6 +265,7 @@ export default function App() {
         trackId: config.trackId,
         weatherTime: config.weatherTime,
         dailyMutator: config.dailyMutator,
+        rivalIds: config.rivalIds,
         tournamentId: config.tournamentId,
         raceIndex: config.raceIndex,
         profile: activeProfile,
@@ -717,6 +721,45 @@ export default function App() {
     launchRace({ mode: selectedQuickMode, trackId: selectedQuickTrack, weatherTime: selectedWeather });
   };
 
+  const handleRandomizedQuickRace = () => {
+    audioEngine.playUiClick();
+    const bag = loadShuffleBag();
+    const matchup = drawFromShuffleBag(
+      bag,
+      TRACK_ORDER,
+      CAR_ORDER,
+      NAMED_RACER_ROSTER.map((r) => r.id),
+      5
+    );
+    saveShuffleBag(matchup.nextBag);
+    const updatedProfile: PlayerProfile = {
+      ...profile,
+      selectedCarId: matchup.playerCarId,
+      unlockedCars: profile.unlockedCars.includes(matchup.playerCarId)
+        ? profile.unlockedCars
+        : [...profile.unlockedCars, matchup.playerCarId],
+    };
+    setProfile(updatedProfile);
+    setSelectedQuickTrack(matchup.trackId);
+    launchRace(
+      {
+        mode: 'quick',
+        trackId: matchup.trackId,
+        weatherTime: selectedWeather,
+        rivalIds: matchup.rivalIds,
+      },
+      updatedProfile
+    );
+  };
+
+  const handleCycleCar = (dir: -1 | 1) => {
+    audioEngine.playUiClick();
+    const owned = profile.unlockedCars.length > 0 ? profile.unlockedCars : (['civic_gt'] as CarId[]);
+    const idx = owned.indexOf(profile.selectedCarId);
+    const nextId = owned[(idx + dir + owned.length) % owned.length];
+    setProfile((p) => ({ ...p, selectedCarId: nextId }));
+  };
+
   const handleStartDailyChallenge = () => {
     audioEngine.playUiClick();
     const daily = generateDailyChallenge();
@@ -995,6 +1038,8 @@ export default function App() {
             setShowLicenseModal(true);
           }}
           onStartDailyChallenge={handleStartDailyChallenge}
+          onRandomizedQuickRace={handleRandomizedQuickRace}
+          onCycleCar={handleCycleCar}
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
           onToggleQuality={handleToggleQuality}
@@ -1143,6 +1188,7 @@ export default function App() {
         <PodiumScreen
           summary={raceResult}
           onShareGhostCode={() => handleShareGhostCode(raceResult.trackId)}
+          onNextRandomRace={handleRandomizedQuickRace}
           onNextRace={handleNextTournamentRace}
           onRetryRace={() => {
             audioEngine.playUiClick();

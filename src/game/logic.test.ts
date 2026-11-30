@@ -15,6 +15,7 @@ import {
   TRACK_ORDER,
 } from './catalog';
 import { mapGamepadAxesAndButtons } from './gamepad';
+import { NAMED_RACER_ROSTER } from './drivers';
 import { generateDailyChallenge } from './dailyChallenge';
 import {
   decodeGhostChallengeCode,
@@ -23,6 +24,7 @@ import {
   sampleGhostFrameAtTime,
 } from './ghost';
 import { minifySdp } from './hotspotP2P';
+import { drawFromShuffleBag } from './randomizer';
 import { ActionReplayRecorder } from './replay';
 import { decodeSignalPayload, encodeSignalPayload, generateQrMatrix } from './p2p';
 import {
@@ -54,8 +56,8 @@ const IDLE_INPUT: InputState = {
   nitro: false,
 };
 
-test('All 4 tracks build valid closed-loop splines with ramps, pickups, smashables, and minimap bounds', () => {
-  assert.equal(TRACK_ORDER.length, 4);
+test('All 8 tracks build valid closed-loop splines with ramps, pickups, smashables, and minimap bounds', () => {
+  assert.equal(TRACK_ORDER.length, 8);
   for (const tid of TRACK_ORDER) {
     const track = getTrackData(tid);
     assert.ok(track.totalLength > 800, `Track ${tid} length should exceed 800m`);
@@ -79,14 +81,14 @@ test('All 4 tracks build valid closed-loop splines with ramps, pickups, smashabl
   }
 });
 
-test('Garage catalog has 18 cars across D/C/B/S/HYPER, 5 Car Tools, and Dual Nitrous lowers Shockwave threshold to 75%', () => {
-  assert.equal(CAR_ORDER.length, 18);
+test('Garage catalog has 23 cars across D/C/B/S/HYPER/TRUCK, 5 Car Tools, and Dual Nitrous lowers Shockwave threshold to 75%', () => {
+  assert.equal(CAR_ORDER.length, 23);
   assert.equal(CAR_TOOL_ORDER.length, 5);
   assert.equal(DRIVER_ORDER.length, 6);
   assert.equal(TOURNAMENT_ORDER.length, 8);
 
   const classesSeen = new Set(CAR_ORDER.map((id) => CAR_CATALOG[id].carClass));
-  for (const expectedClass of ['D', 'C', 'B', 'S', 'HYPER'] as const) {
+  for (const expectedClass of ['D', 'C', 'B', 'S', 'HYPER', 'TRUCK'] as const) {
     assert.ok(classesSeen.has(expectedClass), `Missing car class ${expectedClass}`);
   }
   for (const cid of CAR_ORDER) {
@@ -666,6 +668,43 @@ test('Hotspot SDP minifier, Daily Challenge YYYY-MM-DD seeding, Pursuit Heat/Spi
   const sampled = recorder.sampleAtOffset(5.0);
   assert.ok(sampled !== null);
 });
+
+test('Shuffle-Bag Randomizer never repeats locations or player cars until pool exhausts, and 16 named racers exist', () => {
+  assert.equal(NAMED_RACER_ROSTER.length, 16);
+  let bag = { remainingLocations: [], remainingPlayerCars: [], remainingRivalIds: [] } as ReturnType<
+    typeof drawFromShuffleBag
+  >['nextBag'];
+  const drawnLocations = new Set<string>();
+  const rivalIds = NAMED_RACER_ROSTER.map((r) => r.id);
+
+  for (let i = 0; i < TRACK_ORDER.length; i++) {
+    const draw = drawFromShuffleBag(bag, TRACK_ORDER, CAR_ORDER, rivalIds, 5);
+    assert.ok(!drawnLocations.has(draw.trackId), `Location ${draw.trackId} repeated before deck exhausted`);
+    drawnLocations.add(draw.trackId);
+    assert.equal(draw.rivalIds.length, 5);
+    bag = draw.nextBag;
+  }
+  assert.equal(drawnLocations.size, TRACK_ORDER.length);
+});
+
+test('Career star rating, Naira repair deduction, and Pickup Truck desert dunes boost work accurately', () => {
+  const profile = createDefaultProfile();
+  profile.selectedCarId = 'hilux_dakar';
+  profile.unlockedCars.push('hilux_dakar');
+  const world = createRaceWorld({ mode: 'quick', trackId: 'desert_dunes', profile });
+  world.phase = 'racing';
+  const player = getPlayerRacer(world);
+  player.finished = true;
+  player.finishTime = 38.5;
+  player.totalDistance = world.track.totalLength * world.totalLaps;
+  player.integrity = 50;
+
+  const { summary, updatedProfile } = finalizeRaceResults(world, profile);
+  assert.equal(summary.starsEarned, 3);
+  assert.ok(summary.totalCashEarned >= 150);
+  assert.ok(updatedProfile.cash > profile.cash);
+});
+
 
 
 

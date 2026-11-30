@@ -1,5 +1,6 @@
 import {
   AI_RIVALS,
+  CAR_CATALOG,
   computeCarPerformance,
   CUP_BOSSES,
   DRIVER_CATALOG,
@@ -11,6 +12,7 @@ import {
   TOURNAMENT_CATALOG,
   TRACK_CATALOG,
 } from './catalog';
+import { NAMED_RACER_ROSTER } from './drivers';
 import { getTrackData, sampleTrackAtDistance, type TrackData, wrapTrackDistance } from './tracks';
 import type {
   ActiveTournamentState,
@@ -72,6 +74,7 @@ export interface CreateRaceOptions {
   trackId: TrackId;
   weatherTime?: WeatherTimeOfDay;
   dailyMutator?: DailyMutatorId;
+  rivalIds?: string[];
   profile: PlayerProfile;
   tournamentId?: TournamentId;
   raceIndex?: number;
@@ -372,8 +375,27 @@ export function createRaceWorld(opts: CreateRaceOptions): RaceWorld {
   } else {
     // In splitscreen or p2p mode, replace slot 4 with Player 2 or Remote Peer so both humans start side-by-side!
     const aiCount = opts.mode === 'splitscreen' || opts.mode === 'p2p' ? 4 : 5;
+    const chosenRivals =
+      opts.rivalIds && opts.rivalIds.length > 0
+        ? opts.rivalIds
+            .map((id) => NAMED_RACER_ROSTER.find((r) => r.id === id))
+            .filter((r): r is NonNullable<typeof r> => Boolean(r))
+            .slice(0, aiCount)
+            .map((r) => ({
+              id: r.id,
+              name: r.name,
+              style: r.style,
+              styleLabel: r.styleLabel,
+              carId: r.signatureCarId,
+              bodyColor: r.bodyColor,
+              rimColor: r.rimColor,
+              caliperColor: r.caliperColor,
+              underglowColor: r.underglowColor,
+              baseSkill: r.baseSkill,
+            }))
+        : AI_RIVALS.slice(0, aiCount);
 
-    AI_RIVALS.slice(0, aiCount).forEach((rival, idx) => {
+    chosenRivals.forEach((rival, idx) => {
       const slot = gridSlots[idx];
       const aiTools = aiHasAero ? (['aero', 'turbo'] as const) : [];
       const basePerf = computeCarPerformance(rival.carId, aiUpgrades, [...aiTools]);
@@ -1085,9 +1107,16 @@ function updateRacerPhysics(
   }
 
   if (racer.boostTimer > 0) {
-    targetMaxSpeed *= 1.2;
+    const isTruck = CAR_CATALOG[racer.carId]?.carClass === 'TRUCK';
+    const duneBoostBonus = track.id === 'desert_dunes' && isTruck ? 1.12 : 1.0;
+    targetMaxSpeed *= 1.2 * duneBoostBonus;
     accelMult *= 1.55;
   }
+
+  // Terrain Grip System: Trucks keep 100% traction on Desert Dunes; street supercars lose 18% grip without Off-Road Tires
+  const isTruck = CAR_CATALOG[racer.carId]?.carClass === 'TRUCK';
+  const desertGripFactor =
+    track.id === 'desert_dunes' && !isTruck && !racer.perf.hasRacingSlicks ? 0.82 : 1.0;
 
   if (racer.isDrifting) {
     targetMaxSpeed *= 0.93;
@@ -1143,6 +1172,7 @@ function updateRacerPhysics(
 
   const centeringStrength =
     (racer.isDrifting ? 2.1 : racer.perf.grip * 0.56) *
+    desertGripFactor *
     (track.id === 'alpine' && Math.sin(racer.s * 0.045) > 0.65 ? 0.45 : 1.0);
   if (Math.abs(steerInput) < 0.05) {
     racer.headingOffset += (0 - racer.headingOffset) * Math.min(1, dt * centeringStrength);
@@ -1301,8 +1331,8 @@ function updateRacerPhysics(
     }
   }
 
-  // Waterside Ring-Out (marina_coast / coastal) & Smooth Rail-Glide Wall Collision
-  const isWatersideTrack = track.id === 'coastal';
+  // Waterside Ring-Out (marina_coast / coastal / container_port) & Smooth Rail-Glide Wall Collision
+  const isWatersideTrack = track.id === 'coastal' || track.id === 'container_port';
   const pushedPastWaterEdge =
     isWatersideTrack &&
     !racer.isAirborne &&
@@ -1435,7 +1465,8 @@ function updateRacerPhysics(
       if (ds < 3.2 && Math.abs(racer.d - barrier.d) < 2.6) {
         barrier.smashed = true;
         barrier.respawnTimer = 18;
-        racer.nitro = clamp(racer.nitro + 9, 0, racer.perf.nitroCapacity);
+        const nitroBonus = track.id === 'market_side' ? 15 : 9;
+        racer.nitro = clamp(racer.nitro + nitroBonus, 0, racer.perf.nitroCapacity);
         events.collisions.push({
           type: 'smash',
           intensity: 0.72,
@@ -2139,8 +2170,15 @@ export function finalizeRaceResults(
     }
   }
 
-  const totalCashEarned =
-    positionCash + fastestLapCash + stuntStats.totalStuntCash + driverCashBonus + tournamentBonusCash;
+  const playerRacerFinal = getPlayerRacer(world);
+  const damagePct = Math.max(0, 100 - Math.round(playerRacerFinal.integrity));
+  const repairDeduction = world.aiDifficulty >= 1.15 ? Math.round(damagePct * 6) : 0;
+  const starsEarned = playerEntry.place === 1 ? 3 : playerEntry.place <= 3 ? 2 : 1;
+
+  const totalCashEarned = Math.max(
+    150,
+    positionCash + fastestLapCash + stuntStats.totalStuntCash + driverCashBonus + tournamentBonusCash - repairDeduction
+  );
 
   const nextUnlockedCars = [...profile.unlockedCars];
   if (
@@ -2152,6 +2190,12 @@ export function finalizeRaceResults(
     nextUnlockedCars.push(world.bossRewardCarId);
   }
 
+  const nextCareerStars = { ...(profile.careerStars ?? {}) };
+  if (world.mode === 'tournament' && world.tournamentId && typeof world.raceIndex === 'number') {
+    const key = `${world.tournamentId}:${world.raceIndex}`;
+    nextCareerStars[key] = Math.max(nextCareerStars[key] ?? 0, starsEarned);
+  }
+
   const updatedProfile: PlayerProfile = {
     ...profile,
     cash: profile.cash + totalCashEarned,
@@ -2159,6 +2203,7 @@ export function finalizeRaceResults(
     unlockedTournaments: nextUnlockedTournaments,
     trophies: nextTrophies,
     activeTournament: nextActiveTournament,
+    careerStars: nextCareerStars,
   };
 
   const summary: RaceResultSummary = {
@@ -2176,6 +2221,8 @@ export function finalizeRaceResults(
     stuntStats,
     driverCashBonus,
     tournamentBonusCash,
+    repairDeduction,
+    starsEarned,
     totalCashEarned,
     unlockedTournamentId,
     wonTournamentTrophy,
