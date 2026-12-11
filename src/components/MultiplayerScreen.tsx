@@ -11,6 +11,7 @@ import {
   Radio,
   Users,
   Wifi,
+  X,
 } from 'lucide-react';
 import { TRACK_CATALOG, TRACK_ORDER } from '../game/catalog';
 import {
@@ -158,16 +159,18 @@ export function MultiplayerScreen({
   const remoteInfo = p2pManager.getRemoteInfo();
 
   return (
-    <div className="fixed inset-0 z-20 flex flex-col bg-[#060911]/92 p-4 sm:p-5">
+    <div className="game-panel-screen multiplayer-panel safe-area-pad fixed inset-0 z-20 flex flex-col overflow-y-auto bg-[#060911]/92 p-4 sm:p-5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+      <div className="screen-panel-header sticky top-0 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
+            aria-label="Close multiplayer"
             className="carbon-panel flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-slate-200 transition hover:border-cyan-400 hover:text-white"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="arrow-back h-4 w-4" />
+            <X className="close-icon h-4 w-4" />
             <span>Back</span>
           </button>
           <div>

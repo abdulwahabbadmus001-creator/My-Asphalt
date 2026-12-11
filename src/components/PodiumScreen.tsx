@@ -74,7 +74,7 @@ export function PodiumScreen({
               Total Payout
             </div>
             <div className="font-telemetry text-2xl font-black text-amber-400">
-              +₦{summary.totalCashEarned.toLocaleString()}
+              +${summary.totalCashEarned.toLocaleString('en-US')}
             </div>
             {typeof summary.starsEarned === 'number' && (
               <div className="text-xs font-black text-yellow-300">
@@ -218,6 +218,14 @@ export function PodiumScreen({
                   <span className="font-telemetry font-bold">+${summary.driverCashBonus}</span>
                 </div>
               )}
+              {summary.dailyBonusCash !== undefined && (
+                <div className="flex justify-between text-amber-300">
+                  <span>Daily Challenge ({summary.dailyMedal ?? 'completed'})</span>
+                  <span className="font-telemetry font-bold">
+                    +${summary.dailyBonusCash.toLocaleString('en-US')}
+                  </span>
+                </div>
+              )}
               {summary.tournamentBonusCash > 0 && (
                 <div className="flex justify-between text-amber-300">
                   <span>Championship Podium Bonus</span>
@@ -310,7 +318,7 @@ export function PodiumScreen({
               className="carbon-panel flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-fuchsia-400/70 bg-fuchsia-500/15 px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-fuchsia-200 transition hover:bg-fuchsia-500/25"
             >
               <Share2 className="h-4 w-4" />
-              <span>{ghostCopied ? 'Ghost Code Copied!' : 'Share Ghost Code'}</span>
+              <span>{ghostCopied ? 'Challenge Link Copied!' : 'Share Challenge'}</span>
             </button>
           )}
         </div>

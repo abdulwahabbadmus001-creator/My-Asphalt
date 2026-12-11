@@ -20,6 +20,8 @@ function getGltfLoader(): GLTFLoader {
 export interface CarVisualRig {
   root: THREE.Group;
   chassisGroup: THREE.Group;
+  cockpitCanopy: THREE.Group;
+  rideHeightOffset: number;
   wheelMeshes: THREE.Object3D[];
   frontWheelPivots: THREE.Group[];
   bodyMaterial: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
@@ -34,6 +36,7 @@ export interface CarVisualRig {
   shockwaveRing: THREE.Mesh;
   shockwaveRingMat: THREE.MeshBasicMaterial;
   shieldShell: THREE.Mesh;
+  headlightMaterial: THREE.MeshStandardMaterial;
   brakeLightMaterial: THREE.MeshStandardMaterial;
 }
 
@@ -988,9 +991,13 @@ export function buildCarRig(
   bodyMesh.receiveShadow = true;
   chassisGroup.add(bodyMesh);
 
+  const cockpitCanopy = new THREE.Group();
+  cockpitCanopy.position.set(0, profile.roofY, profile.roofStartZ);
   const cabinMesh = new THREE.Mesh(createExtrudedCabinGlass(profile), glassMat);
   cabinMesh.castShadow = true;
-  chassisGroup.add(cabinMesh);
+  cabinMesh.position.set(0, -profile.roofY, -profile.roofStartZ);
+  cockpitCanopy.add(cabinMesh);
+  chassisGroup.add(cockpitCanopy);
 
   // Sculpted aerodynamic side mirrors
   const mirrorArmGeo = new THREE.BoxGeometry(0.14, 0.045, 0.07);
@@ -1799,6 +1806,8 @@ export function buildCarRig(
   return {
     root,
     chassisGroup,
+    cockpitCanopy,
+    rideHeightOffset: rideDrop,
     wheelMeshes,
     frontWheelPivots,
     bodyMaterial,
@@ -1813,8 +1822,31 @@ export function buildCarRig(
     shockwaveRing,
     shockwaveRingMat,
     shieldShell,
+    headlightMaterial: headlightMat,
     brakeLightMaterial,
   };
+}
+
+export function setCarCanopyOpen(rig: CarVisualRig, progress: number): void {
+  const t = THREE.MathUtils.clamp(progress, 0, 1);
+  rig.cockpitCanopy.rotation.x = THREE.MathUtils.lerp(0, 1.08, t);
+}
+
+export function setCarLighting(rig: CarVisualRig, active: boolean, intensity = 1): void {
+  const level = THREE.MathUtils.clamp(intensity, 0, 1);
+  rig.headlightMaterial.emissiveIntensity = active ? 3.4 * level : 0.18;
+  rig.brakeLightMaterial.emissiveIntensity = active ? 2.0 * level : 0.22;
+}
+
+export function setCarWetness(rig: CarVisualRig, wet: boolean): void {
+  if (rig.bodyMaterial instanceof THREE.MeshPhysicalMaterial) {
+    rig.bodyMaterial.roughness = wet ? 0.08 : 0.24;
+    rig.bodyMaterial.clearcoat = wet ? 1 : 0.82;
+    rig.bodyMaterial.clearcoatRoughness = wet ? 0.025 : 0.08;
+  } else {
+    rig.bodyMaterial.roughness = wet ? 0.12 : 0.24;
+  }
+  rig.bodyMaterial.envMapIntensity = wet ? 1.85 : 1.15;
 }
 
 /**
@@ -1899,4 +1931,5 @@ export function applyCarCustomization(
   const rideDrop =
     custom.rideHeight === 'slammed' ? -0.075 : custom.rideHeight === 'lowered' ? -0.04 : 0;
   rig.chassisGroup.position.y = rideDrop;
+  rig.rideHeightOffset = rideDrop;
 }

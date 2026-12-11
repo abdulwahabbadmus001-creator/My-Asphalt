@@ -104,7 +104,7 @@ export interface DriverLifetimeStats {
   bossWins: number;
 }
 
-export type GraphicsQuality = 'low' | 'high';
+export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
 
 export type PaintFinish = 'metallic' | 'matte' | 'gloss' | 'chameleon';
 
@@ -644,6 +644,8 @@ export interface RaceResultSummary {
   stuntStats: RaceStuntStats;
   driverCashBonus: number;
   tournamentBonusCash: number;
+  dailyBonusCash?: number;
+  dailyMedal?: 'bronze' | 'silver' | 'gold';
   repairDeduction?: number;
   starsEarned?: number;
   totalCashEarned: number;

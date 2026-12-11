@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, Flag, Lock, Trophy, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Flag, Lock, Trophy, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 import {
   CAR_CATALOG,
@@ -54,16 +54,18 @@ export function CareerScreen({
   const classStyle = CLASS_COLORS[car.carClass];
 
   return (
-    <div className="safe-area-pad fixed inset-0 z-10 flex flex-col justify-between bg-[#060911]/92 p-3 sm:p-5">
+    <div className="game-panel-screen safe-area-pad fixed inset-0 z-10 flex flex-col justify-between overflow-y-auto bg-[#060911]/92 p-3 sm:p-5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="screen-panel-header sticky top-0 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
+            aria-label="Close career"
             className="carbon-panel flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-slate-100 transition hover:border-amber-400"
           >
-            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <ArrowLeft className="arrow-back h-4 w-4 shrink-0" />
+            <X className="close-icon h-4 w-4 shrink-0" />
             <span>Back</span>
           </button>
           <div>

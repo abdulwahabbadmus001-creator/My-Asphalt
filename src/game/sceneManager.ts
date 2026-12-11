@@ -10,10 +10,19 @@ import {
   applyCarCustomization,
   buildCarRig,
   buildGhostCarRig,
+  setCarCanopyOpen,
+  setCarLighting,
+  setCarWetness,
   type CarVisualRig,
 } from './carMesh';
 import { CAR_CATALOG, DRIVER_CATALOG } from './catalog';
-import { buildDriverRig, type DriverRig, updateDriverRig } from './driverMesh';
+import {
+  buildDriverRig,
+  resetDriverBoardingPose,
+  setDriverBoardingPose,
+  type DriverRig,
+  updateDriverRig,
+} from './driverMesh';
 import { gamepadManager } from './gamepad';
 import {
   GhostLapRecorder,
@@ -73,6 +82,19 @@ interface SmokeParticle {
   maxLife: number;
   baseScale: number;
   rotZ: number;
+}
+
+interface PreRaceGrandstand {
+  group: THREE.Group;
+  bodyMesh: THREE.InstancedMesh;
+  headMesh: THREE.InstancedMesh;
+  lightMesh: THREE.InstancedMesh;
+  flagPoleMesh: THREE.InstancedMesh;
+  flagMesh: THREE.InstancedMesh;
+  fanCount: number;
+  flagCount: number;
+  phases: Float32Array;
+  positions: Float32Array;
 }
 
 export type ShowroomCameraPreset = 'title' | 'garage' | 'drivers' | 'career' | 'podium';
@@ -250,7 +272,9 @@ export class GameSceneManager {
   private showroomCarRig: CarVisualRig | null = null;
   private showroomCarId: CarId | null = null;
   private showroomDriverRig: DriverRig | null = null;
-  private showroomOrbitAngle = 0.58;
+  private raceIntroDriverRig: DriverRig | null = null;
+  private preRaceGrandstand: PreRaceGrandstand | null = null;
+  private showroomOrbitAngle = 0.68;
   private showroomUserOrbitOffset = 0;
   private showroomPreset: ShowroomCameraPreset = 'title';
   private showroomFloorTex: THREE.CanvasTexture | null = null;
@@ -281,6 +305,9 @@ export class GameSceneManager {
   private raceWorld: RaceWorld | null = null;
   private racerRigs = new Map<string, CarVisualRig>();
   private lastCountdownBeep = 4;
+  private preRaceIntroTimer = 0;
+  private readonly preRaceIntroDuration = 4.5;
+  private preRaceIntroActive = false;
   private raceFinishedDispatched = false;
   private shockwavePulsePhase = 0;
   private hitStopTimer = 0;
@@ -347,7 +374,7 @@ export class GameSceneManager {
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && !isMobile;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.display = 'block';
@@ -535,12 +562,16 @@ export class GameSceneManager {
     const w = Math.max(1, this.container.clientWidth || window.innerWidth);
     const h = Math.max(1, this.container.clientHeight || window.innerHeight);
     const isMobile = this.isMobileViewport();
-    const maxDpr = isMobile ? 1.25 : 2;
+    const maxDpr = isMobile ? 1.5 : 3;
     const targetDpr = this.isSoftwareGl
       ? 1
-      : this.quality === 'high'
-        ? Math.min(window.devicePixelRatio || 1, maxDpr)
-        : 1;
+      : this.quality === 'ultra'
+        ? Math.min(window.devicePixelRatio || 1, 3, maxDpr)
+        : this.quality === 'high'
+          ? Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2)
+          : this.quality === 'medium'
+            ? Math.min(window.devicePixelRatio || 1, 1.5)
+            : 1;
     this.renderer.setPixelRatio(targetDpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(targetDpr);
@@ -549,7 +580,7 @@ export class GameSceneManager {
       Math.max(1, Math.floor(w * (isMobile ? 0.5 : 1))),
       Math.max(1, Math.floor(h * (isMobile ? 0.5 : 1)))
     );
-    this.bloomPass.enabled = !this.isSoftwareGl && this.quality === 'high';
+    this.bloomPass.enabled = !this.isSoftwareGl && (this.quality === 'high' || this.quality === 'ultra');
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.cameraP2.aspect = w / Math.max(1, h / 2);
@@ -558,7 +589,7 @@ export class GameSceneManager {
 
   public setQuality(quality: GraphicsQuality): void {
     this.quality = quality;
-    const allowShadows = !this.isSoftwareGl && !this.isMobileViewport() && quality === 'high';
+    const allowShadows = !this.isSoftwareGl && !this.isMobileViewport() && quality !== 'low';
     this.renderer.shadowMap.enabled = allowShadows;
     this.sunLight.castShadow = allowShadows;
     this.resize();
@@ -566,6 +597,10 @@ export class GameSceneManager {
 
   public setInputState(input: InputState): void {
     this.inputState = input;
+  }
+
+  public skipPreRaceIntro(): void {
+    this.finishPreRaceIntro();
   }
 
   public setPlayer2InputState(input: InputState): void {
@@ -720,14 +755,15 @@ export class GameSceneManager {
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.showroomFloorTex = createShowroomFloorTexture(maxAniso);
 
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(36, 48),
-      new THREE.MeshStandardMaterial({
-        map: this.showroomFloorTex,
-        roughness: 0.26,
-        metalness: 0.42,
-      })
-    );
+    const floorMat = new THREE.MeshPhysicalMaterial({
+      map: this.showroomFloorTex,
+      roughness: 0.16,
+      metalness: 0.54,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.65,
+    });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(36, 64), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.showroomGroup.add(floor);
@@ -758,22 +794,84 @@ export class GameSceneManager {
     ringInner.position.y = 0.225;
     this.showroomGroup.add(ringInner);
 
-    // Overhead racing studio light arches
-    const archMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
-    for (let i = -1; i <= 1; i++) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.14, 0.55), archMat);
-      strip.position.set(0, 7.2, i * 4.4);
-      this.showroomGroup.add(strip);
+    // Overhead racing studio light strips
+    const archMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x7dd3fc,
+      emissiveIntensity: 2.2,
+      roughness: 0.28,
+      metalness: 0.18,
+    });
+    for (let i = -2; i <= 2; i++) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.11, 0.38), archMat);
+      panel.position.set(0, 7.55, i * 3.65);
+      panel.rotation.z = i * 0.018;
+      panel.castShadow = true;
+      this.showroomGroup.add(panel);
     }
 
-    // Subtle dark architectural backdrop pillars
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.72, metalness: 0.3 });
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const col = new THREE.Mesh(new THREE.BoxGeometry(1.4, 12, 1.4), wallMat);
-      col.position.set(Math.cos(angle) * 18, 6, Math.sin(angle) * 18);
-      col.lookAt(0, 6, 0);
+    // Glass-and-steel pavilion canopy with angled perimeter columns.
+    const wallMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0b1120,
+      roughness: 0.24,
+      metalness: 0.86,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.12,
+    });
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x93c5fd,
+      roughness: 0.08,
+      metalness: 0.12,
+      transmission: 0.72,
+      transparent: true,
+      opacity: 0.28,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const canopy = new THREE.Mesh(
+      new THREE.BoxGeometry(28, 0.34, 20),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x101827,
+        roughness: 0.22,
+        metalness: 0.82,
+        clearcoat: 0.8,
+        clearcoatRoughness: 0.1,
+      })
+    );
+    canopy.position.y = 8.55;
+    canopy.receiveShadow = true;
+    this.showroomGroup.add(canopy);
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
+      const radius = 18.2;
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, 12.2, 0.74), wallMat);
+      col.position.set(Math.cos(angle) * radius, 6.2, Math.sin(angle) * radius);
+      col.rotation.z = Math.cos(angle) * 0.12;
+      col.rotation.x = Math.sin(angle) * 0.12;
+      col.lookAt(0, 5.8, 0);
       this.showroomGroup.add(col);
+
+      if (i % 2 === 0) {
+        const glassPanel = new THREE.Mesh(new THREE.BoxGeometry(8.8, 9.1, 0.08), glassMat);
+        const nextAngle = ((i + 1) / 12) * Math.PI * 2;
+        glassPanel.position.set(
+          Math.cos((angle + nextAngle) * 0.5) * radius,
+          5.1,
+          Math.sin((angle + nextAngle) * 0.5) * radius
+        );
+        glassPanel.rotation.y = -(angle + nextAngle) * 0.5;
+        this.showroomGroup.add(glassPanel);
+      }
+    }
+
+    const rimColors = [0x38bdf8, 0xd946ef, 0xf8fafc, 0x38bdf8];
+    for (let i = 0; i < rimColors.length; i++) {
+      const rim = new THREE.SpotLight(rimColors[i], 58, 32, Math.PI / 5.5, 0.72, 1.15);
+      const angle = (i / rimColors.length) * Math.PI * 2 + Math.PI / 4;
+      rim.position.set(Math.cos(angle) * 13.5, 7.4, Math.sin(angle) * 13.5);
+      rim.target.position.set(0, 0.8, 0);
+      this.showroomGroup.add(rim, rim.target);
     }
   }
 
@@ -847,6 +945,229 @@ export class GameSceneManager {
 
   // ==================== RACE LIFECYCLE & EFFECTS ====================
 
+  private buildPreRaceGrandstands(startPosition: THREE.Vector3, startYaw: number): void {
+    const qualityCount =
+      this.quality === 'low' ? 36 : this.quality === 'medium' ? 72 : 96;
+    const flagCount = Math.ceil(qualityCount / 5);
+    const phases = new Float32Array(qualityCount);
+    const positions = new Float32Array(qualityCount * 3);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.68,
+      metalness: 0.12,
+      vertexColors: true,
+    });
+    const headMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.74,
+      vertexColors: true,
+    });
+    const lightMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 3.2,
+      roughness: 0.2,
+    });
+    const flagPoleMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      metalness: 0.78,
+      roughness: 0.28,
+    });
+    const flagMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.42,
+      roughness: 0.42,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+    });
+
+    const bodyMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.34, 0.58, 0.26),
+      bodyMat,
+      qualityCount
+    );
+    const headMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.14, 10, 8),
+      headMat,
+      qualityCount
+    );
+    const lightMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.026, 0.026, 0.72, 8),
+      lightMat,
+      qualityCount
+    );
+    const flagPoleMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.022, 0.022, 1.2, 8),
+      flagPoleMat,
+      flagCount
+    );
+    const flagMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.72, 0.38, 0.045),
+      flagMat,
+      flagCount
+    );
+
+    const teamColors = [0x38bdf8, 0xd946ef, 0xfacc15, 0xef4444, 0x22c55e];
+    const dummy = new THREE.Object3D();
+    const rows = 3;
+    const columns = Math.ceil(qualityCount / rows);
+    for (let i = 0; i < qualityCount; i++) {
+      const row = i % rows;
+      const column = Math.floor(i / rows);
+      const x = 9.2 + row * 1.35;
+      const z = ((column + 0.5) / columns - 0.5) * 18.5;
+      const y = 0.74 + row * 1.1;
+      const phase = ((i * 137.508) % 360) * (Math.PI / 180);
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = z;
+      phases[i] = phase;
+
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      bodyMesh.setMatrixAt(i, dummy.matrix);
+      bodyMesh.setColorAt(i, new THREE.Color(teamColors[i % teamColors.length]));
+
+      dummy.position.set(x, y + 0.47, z);
+      dummy.updateMatrix();
+      headMesh.setMatrixAt(i, dummy.matrix);
+      headMesh.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0xf5c7a9 : 0xd7a17f));
+
+      dummy.position.set(x - 0.24, y + 0.28, z + 0.08);
+      dummy.rotation.z = -0.18;
+      dummy.updateMatrix();
+      lightMesh.setMatrixAt(i, dummy.matrix);
+    }
+
+    for (let i = 0; i < flagCount; i++) {
+      const fanIndex = i * 5;
+      const x = positions[fanIndex * 3];
+      const y = positions[fanIndex * 3 + 1];
+      const z = positions[fanIndex * 3 + 2];
+      const color = new THREE.Color(teamColors[i % teamColors.length]);
+
+      dummy.position.set(x + 0.28, y + 0.92, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      flagPoleMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x + 0.63, y + 1.35, z);
+      dummy.updateMatrix();
+      flagMesh.setMatrixAt(i, dummy.matrix);
+      flagMesh.setColorAt(i, color);
+    }
+
+    bodyMesh.instanceMatrix.needsUpdate = true;
+    headMesh.instanceMatrix.needsUpdate = true;
+    lightMesh.instanceMatrix.needsUpdate = true;
+    flagPoleMesh.instanceMatrix.needsUpdate = true;
+    flagMesh.instanceMatrix.needsUpdate = true;
+    if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+    if (headMesh.instanceColor) headMesh.instanceColor.needsUpdate = true;
+    if (flagMesh.instanceColor) flagMesh.instanceColor.needsUpdate = true;
+
+    const group = new THREE.Group();
+    group.position.copy(startPosition);
+    group.rotation.y = startYaw;
+    group.add(bodyMesh, headMesh, lightMesh, flagPoleMesh, flagMesh);
+    this.preRaceGrandstand = {
+      group,
+      bodyMesh,
+      headMesh,
+      lightMesh,
+      flagPoleMesh,
+      flagMesh,
+      fanCount: qualityCount,
+      flagCount,
+      phases,
+      positions,
+    };
+    this.raceGroup.add(group);
+  }
+
+  private updatePreRaceGrandstands(progress: number, now: number): void {
+    const stand = this.preRaceGrandstand;
+    if (!stand) return;
+    const cheer = 0.35 + 0.65 * Math.sin(Math.PI * THREE.MathUtils.clamp(progress, 0, 1));
+    const dummy = this.dummyObj;
+
+    for (let i = 0; i < stand.fanCount; i++) {
+      const x = stand.positions[i * 3];
+      const y = stand.positions[i * 3 + 1];
+      const z = stand.positions[i * 3 + 2];
+      const phase = stand.phases[i];
+      const jump = Math.max(0, Math.sin(now * 0.011 + phase)) * 0.25 * cheer;
+      const sway = Math.sin(now * 0.006 + phase) * 0.08 * cheer;
+
+      dummy.position.set(x, y + jump, z);
+      dummy.rotation.set(0, sway, sway * 0.45);
+      dummy.scale.set(1, 1 + jump * 0.12, 1);
+      dummy.updateMatrix();
+      stand.bodyMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x, y + 0.47 + jump * 1.15, z);
+      dummy.rotation.set(0, sway * 1.3, sway * 0.2);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      stand.headMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x - 0.24, y + 0.28 + jump * 0.9, z + 0.08);
+      dummy.rotation.set(0, 0, -0.18 + Math.sin(now * 0.012 + phase) * 0.38 * cheer);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      stand.lightMesh.setMatrixAt(i, dummy.matrix);
+    }
+
+    for (let i = 0; i < stand.flagCount; i++) {
+      const fanIndex = i * 5;
+      const x = stand.positions[fanIndex * 3];
+      const y = stand.positions[fanIndex * 3 + 1];
+      const z = stand.positions[fanIndex * 3 + 2];
+      const phase = stand.phases[fanIndex];
+      const wave = Math.sin(now * 0.008 + phase) * 0.48 * cheer;
+
+      dummy.position.set(x + 0.28, y + 0.92, z);
+      dummy.rotation.set(0, 0, wave * 0.22);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      stand.flagPoleMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x + 0.63, y + 1.35, z);
+      dummy.rotation.set(0, wave, wave * 0.26);
+      dummy.scale.set(1 + Math.abs(wave) * 0.12, 1, 1);
+      dummy.updateMatrix();
+      stand.flagMesh.setMatrixAt(i, dummy.matrix);
+    }
+
+    stand.bodyMesh.instanceMatrix.needsUpdate = true;
+    stand.headMesh.instanceMatrix.needsUpdate = true;
+    stand.lightMesh.instanceMatrix.needsUpdate = true;
+    stand.flagPoleMesh.instanceMatrix.needsUpdate = true;
+    stand.flagMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private finishPreRaceIntro(): void {
+    this.preRaceIntroTimer = 0;
+    this.preRaceIntroActive = false;
+    if (this.raceIntroDriverRig) {
+      this.raceIntroDriverRig.root.visible = false;
+      resetDriverBoardingPose(this.raceIntroDriverRig);
+    }
+    if (this.raceWorld) {
+      const player = getPlayerRacer(this.raceWorld);
+      const playerRig = this.racerRigs.get(player.id);
+      if (playerRig) {
+        setCarCanopyOpen(playerRig, 0);
+        setCarLighting(playerRig, true);
+        playerRig.chassisGroup.position.y = playerRig.rideHeightOffset;
+      }
+    }
+  }
+
   private clearRaceGroup(): void {
     if (this.trackVisuals) {
       this.raceGroup.remove(this.trackVisuals.group);
@@ -858,6 +1179,12 @@ export class GameSceneManager {
       disposeObject3D(rig.root);
     }
     this.racerRigs.clear();
+
+    if (this.preRaceGrandstand) {
+      this.raceGroup.remove(this.preRaceGrandstand.group);
+      disposeObject3D(this.preRaceGrandstand.group);
+      this.preRaceGrandstand = null;
+    }
 
     if (this.ghostRig) {
       this.raceGroup.remove(this.ghostRig);
@@ -1000,6 +1327,8 @@ export class GameSceneManager {
     this.paused = false;
     this.raceFinishedDispatched = false;
     this.lastCountdownBeep = 4;
+    this.preRaceIntroTimer = this.preRaceIntroDuration;
+    this.preRaceIntroActive = true;
     this.shakeIntensity = 0;
     this.shockwavePulsePhase = 0;
     this.hitStopTimer = 0;
@@ -1019,6 +1348,12 @@ export class GameSceneManager {
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.trackVisuals = buildTrackScene(world.track, this.quality, maxAniso, world.weatherTime);
     this.raceGroup.add(this.trackVisuals.group);
+    const startSample = sampleTrackAtDistance(world.track, 0);
+    const startYaw = Math.atan2(startSample.tangent.x, startSample.tangent.z);
+    this.buildPreRaceGrandstands(
+      new THREE.Vector3(startSample.pos.x, startSample.pos.y, startSample.pos.z),
+      startYaw
+    );
 
     const weather = world.weatherTime;
     const skyHex =
@@ -1042,7 +1377,7 @@ export class GameSceneManager {
     this.sunLight.position.copy(this.trackVisuals.sunPosition);
 
     // Spawn all 3D car rigs (clearcoat in high-spec desktop, standard PBR on mobile for 60 FPS)
-    const useClearcoatInRace = !this.isMobileViewport() && this.quality === 'high';
+    const useClearcoatInRace = !this.isMobileViewport() && (this.quality === 'high' || this.quality === 'ultra');
     for (const racer of world.racers) {
       const custom = racer.isPlayer
         ? opts.profile.customizations[racer.carId]
@@ -1062,7 +1397,23 @@ export class GameSceneManager {
       rig.root.rotation.y = racer.worldYaw;
       this.raceGroup.add(rig.root);
       this.racerRigs.set(racer.id, rig);
+      setCarLighting(rig, false);
+      setCarWetness(
+        rig,
+        world.weatherTime === 'storm' && (this.quality === 'high' || this.quality === 'ultra')
+      );
     }
+
+    const introDriverSpec =
+      DRIVER_CATALOG[opts.profile.selectedDriverId] ?? DRIVER_CATALOG.rookie;
+    if (!this.raceIntroDriverRig) {
+      this.raceIntroDriverRig = buildDriverRig(introDriverSpec);
+      this.raceGroup.add(this.raceIntroDriverRig.root);
+    } else {
+      updateDriverRig(this.raceIntroDriverRig, introDriverSpec);
+    }
+    this.raceIntroDriverRig.root.visible = false;
+    resetDriverBoardingPose(this.raceIntroDriverRig);
 
     // Personal Best Ghost Car in Quick Races
     if (opts.mode === 'quick') {
@@ -1284,10 +1635,10 @@ export class GameSceneManager {
     this.showroomOrbitAngle += dt * orbitSpeed;
     const angle = this.showroomOrbitAngle + this.showroomUserOrbitOffset;
 
-    let radius = 7.4;
-    let camY = 2.35;
-    let lookX = -0.25;
-    let lookY = 0.85;
+    let radius = 8.2;
+    let camY = 3.15;
+    let lookX = -0.15;
+    let lookY = 0.72;
     let lookZ = 0;
 
     if (this.showroomPreset === 'garage') {
@@ -1319,7 +1670,7 @@ export class GameSceneManager {
       lookZ + Math.cos(fixedDriversAngle) * radius
     );
     this.camera.lookAt(lookX, lookY, lookZ);
-    this.camera.fov += (46 - this.camera.fov) * Math.min(1, dt * 6);
+    this.camera.fov += (48 - this.camera.fov) * Math.min(1, dt * 6);
     this.camera.updateProjectionMatrix();
 
     if (this.showroomDriverRig) {
@@ -1358,7 +1709,14 @@ export class GameSceneManager {
     const world = this.raceWorld;
     if (!world) return;
 
-    if (!this.paused) {
+    if (!this.paused && this.preRaceIntroActive && this.preRaceIntroTimer > 0) {
+      this.preRaceIntroTimer = Math.max(0, this.preRaceIntroTimer - dt);
+      if (this.preRaceIntroTimer <= 0) {
+        this.finishPreRaceIntro();
+      }
+    }
+
+    if (!this.paused && this.preRaceIntroTimer <= 0) {
       if (this.hitStopTimer > 0) {
         this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
         this.updateSparks(dt);
@@ -1701,7 +2059,7 @@ export class GameSceneManager {
       player.isShockwave ? 1.0 : player.isNitroActive ? 0.45 : Math.max(0, (playerSpeedRatio - 0.72) * 0.6);
 
     // Update live 128x128 CubeCamera every 3 frames for clearcoat paint reflections on desktop high quality
-    if (!this.isMobileViewport() && this.quality === 'high') {
+    if (!this.isMobileViewport() && (this.quality === 'high' || this.quality === 'ultra')) {
       this.cubeFrameCounter++;
       if (this.cubeFrameCounter % 3 === 0) {
         const playerRig = this.racerRigs.get(player.id);
@@ -1714,7 +2072,102 @@ export class GameSceneManager {
         }
       }
     }
-    if (!this.photoSettings.active) {
+    if (this.preRaceIntroActive && this.preRaceIntroTimer > 0) {
+      const progress = 1 - this.preRaceIntroTimer / this.preRaceIntroDuration;
+      const backX = -Math.sin(player.worldYaw);
+      const backZ = -Math.cos(player.worldYaw);
+      const sideX = Math.cos(player.worldYaw);
+      const sideZ = -Math.sin(player.worldYaw);
+      const phase = progress < 0.4 ? 0 : progress < 0.7556 ? 1 : 2;
+      const playerRig = this.racerRigs.get(player.id);
+      this.updatePreRaceGrandstands(progress, now);
+
+      let targetPosition: THREE.Vector3;
+      let lookTarget: THREE.Vector3;
+      let targetFov = 58;
+      if (phase === 0) {
+        const crowdProgress = THREE.MathUtils.clamp(progress / 0.4, 0, 1);
+        const crowdStart = new THREE.Vector3(
+          player.worldPos.x + sideX * 16 + backX * 7,
+          player.worldPos.y + 7.2,
+          player.worldPos.z + sideZ * 16 + backZ * 7
+        );
+        const crowdEnd = new THREE.Vector3(
+          player.worldPos.x + sideX * 10.5 + backX * 2,
+          player.worldPos.y + 5.2,
+          player.worldPos.z + sideZ * 10.5 + backZ * 2
+        );
+        targetPosition = crowdStart.lerp(crowdEnd, THREE.MathUtils.smoothstep(crowdProgress, 0, 1));
+        lookTarget = new THREE.Vector3(
+          player.worldPos.x + sideX * 5,
+          player.worldPos.y + 1.2,
+          player.worldPos.z + sideZ * 5
+        );
+        targetFov = 54;
+      } else if (phase === 1) {
+        const boardingProgress = THREE.MathUtils.clamp((progress - 0.4) / 0.3556, 0, 1);
+        const doorPosition = new THREE.Vector3(
+          player.worldPos.x + sideX * 1.45,
+          player.worldPos.y + 1.15,
+          player.worldPos.z + sideZ * 1.45
+        );
+        targetPosition = new THREE.Vector3(
+          player.worldPos.x + sideX * 3.15 + backX * 1.2,
+          player.worldPos.y + 1.55,
+          player.worldPos.z + sideZ * 3.15 + backZ * 1.2
+        );
+        lookTarget = doorPosition;
+        targetFov = 42;
+
+        if (this.raceIntroDriverRig) {
+          const seated = THREE.MathUtils.smoothstep(boardingProgress, 0.08, 0.78);
+          const sideDistance = THREE.MathUtils.lerp(2.45, 0.18, seated);
+          this.raceIntroDriverRig.root.visible = boardingProgress < 0.94;
+          this.raceIntroDriverRig.root.position.set(
+            player.worldPos.x + sideX * sideDistance,
+            player.worldPos.y,
+            player.worldPos.z + sideZ * sideDistance
+          );
+          this.raceIntroDriverRig.root.rotation.y = player.worldYaw - Math.PI / 2;
+          setDriverBoardingPose(this.raceIntroDriverRig, boardingProgress);
+          this.raceIntroDriverRig.upperBody.position.y =
+            1.02 + Math.sin(now * 0.006) * 0.012 * (1 - boardingProgress);
+        }
+        if (playerRig) {
+          const opening = THREE.MathUtils.smoothstep(boardingProgress, 0, 0.34);
+          const closing = THREE.MathUtils.smoothstep(boardingProgress, 0.62, 1);
+          setCarCanopyOpen(playerRig, opening * (1 - closing));
+        }
+      } else {
+        const igniteProgress = THREE.MathUtils.clamp((progress - 0.7556) / 0.2444, 0, 1);
+        targetPosition = new THREE.Vector3(
+          player.worldPos.x + backX * 9.5 + sideX * 0.8,
+          player.worldPos.y + 3.8,
+          player.worldPos.z + backZ * 9.5 + sideZ * 0.8
+        );
+        lookTarget = new THREE.Vector3(
+          player.worldPos.x,
+          player.worldPos.y + 0.72,
+          player.worldPos.z
+        );
+        targetFov = 50;
+        if (playerRig) {
+          setCarCanopyOpen(playerRig, 0);
+          setCarLighting(playerRig, true, THREE.MathUtils.smoothstep(igniteProgress, 0, 0.28));
+          playerRig.chassisGroup.position.y =
+            playerRig.rideHeightOffset +
+            Math.sin(igniteProgress * Math.PI * 4) * 0.045 * (1 - igniteProgress);
+        }
+        if (this.raceIntroDriverRig) {
+          this.raceIntroDriverRig.root.visible = false;
+          resetDriverBoardingPose(this.raceIntroDriverRig);
+        }
+      }
+      this.camera.position.lerp(targetPosition, Math.min(1, dt * 2.4));
+      this.camera.lookAt(lookTarget);
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 2);
+      this.camera.updateProjectionMatrix();
+    } else if (!this.photoSettings.active) {
       this.updateChaseCameraForRacer(
         player,
         this.camera,

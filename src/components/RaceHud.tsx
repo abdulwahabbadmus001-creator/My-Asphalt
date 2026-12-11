@@ -33,6 +33,8 @@ interface RaceHudProps {
   muted: boolean;
   musicEnabled: boolean;
   touchControlsEnabled: boolean;
+  preRaceIntroActive: boolean;
+  onSkipIntro: () => void;
   isCssRotated: boolean;
   tiltEnabled: boolean;
   tiltSupported: boolean;
@@ -85,6 +87,8 @@ export function RaceHud({
   muted,
   musicEnabled,
   touchControlsEnabled,
+  preRaceIntroActive,
+  onSkipIntro,
   isCssRotated,
   tiltEnabled,
   tiltSupported,
@@ -464,7 +468,18 @@ export function RaceHud({
       )}
 
       {/* Center 3-2-1-GO Gantry Lights */}
-      {telemetry.phase === 'countdown' && (
+      {preRaceIntroActive && telemetry.phase === 'countdown' && (
+        <div className="pointer-events-auto fixed inset-x-0 bottom-28 z-40 flex justify-center px-4 sm:bottom-8 sm:justify-end">
+          <button
+            type="button"
+            onClick={onSkipIntro}
+            className="rounded-xl border border-white/30 bg-slate-950/75 px-5 py-3 text-xs font-black uppercase tracking-widest text-white shadow-xl backdrop-blur-md transition hover:bg-slate-800 active:scale-95"
+          >
+            Skip Intro
+          </button>
+        </div>
+      )}
+      {telemetry.phase === 'countdown' && !preRaceIntroActive && (
         <div className="fixed inset-0 flex flex-col items-center justify-center">
           <div className="carbon-panel flex flex-col items-center rounded-2xl border border-slate-700 px-8 py-5 shadow-2xl">
             <div className="mb-3 flex items-center gap-3">

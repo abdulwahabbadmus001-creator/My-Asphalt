@@ -373,3 +373,35 @@ export function unlockCarFromBossInProfile(profile: PlayerProfile, carId: CarId)
     unlockedCars: [...profile.unlockedCars, carId],
   };
 }
+
+export function awardDailyChallengeCash(
+  profile: PlayerProfile,
+  dateKey: string,
+  playerPlace: number,
+  playerBestLap: number | null,
+  goldTargetSec: number,
+  rewardCash: number
+): { profile: PlayerProfile; medal: 'bronze' | 'silver' | 'gold'; bonusCash: number } {
+  const previousMedal = profile.dailyMedals?.[dateKey];
+  if (previousMedal) {
+    return { profile, medal: previousMedal, bonusCash: 0 };
+  }
+
+  const medal =
+    playerPlace === 1 && playerBestLap !== null && playerBestLap <= goldTargetSec
+      ? 'gold'
+      : playerPlace <= 3
+        ? 'silver'
+        : 'bronze';
+  const multiplier = medal === 'gold' ? 1 : medal === 'silver' ? 0.6 : 0.25;
+  const bonusCash = Math.round(rewardCash * multiplier);
+  return {
+    profile: {
+      ...profile,
+      cash: profile.cash + bonusCash,
+      dailyMedals: { ...(profile.dailyMedals ?? {}), [dateKey]: medal },
+    },
+    medal,
+    bonusCash,
+  };
+}

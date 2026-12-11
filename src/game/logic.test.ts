@@ -38,6 +38,7 @@ import {
 } from './physics';
 import {
   buyOrToggleCarToolInProfile,
+  awardDailyChallengeCash,
   createDefaultProfile,
   migrateProfileData,
   recruitOrSelectDriverInProfile,
@@ -146,6 +147,19 @@ test('Purchasing Car Tools, upgrading stats, unlocking cars, and recruiting Pro 
   assert.equal(profile.selectedCarId, 'muscle_v8');
   assert.ok(profile.unlockedCars.includes('muscle_v8'));
   assert.ok(profile.cash < cashAfterBuy);
+});
+
+test('Daily challenge rewards persist by date and cannot be claimed twice', () => {
+  const profile = createDefaultProfile();
+  const firstClaim = awardDailyChallengeCash(profile, '2026-12-11', 1, 84, 90, 2500);
+  assert.equal(firstClaim.medal, 'gold');
+  assert.equal(firstClaim.bonusCash, 2500);
+  assert.equal(firstClaim.profile.cash, profile.cash + 2500);
+  assert.equal(firstClaim.profile.dailyMedals?.['2026-12-11'], 'gold');
+
+  const repeatClaim = awardDailyChallengeCash(firstClaim.profile, '2026-12-11', 1, 84, 90, 2500);
+  assert.equal(repeatClaim.bonusCash, 0);
+  assert.equal(repeatClaim.profile.cash, firstClaim.profile.cash);
 });
 
 test('Career Class & PR gating blocks under-spec cars and accepts eligible cars', () => {
@@ -687,7 +701,7 @@ test('Shuffle-Bag Randomizer never repeats locations or player cars until pool e
   assert.equal(drawnLocations.size, TRACK_ORDER.length);
 });
 
-test('Career star rating, Naira repair deduction, and Pickup Truck desert dunes boost work accurately', () => {
+test('Career star rating, USD repair deduction, and Pickup Truck desert dunes boost work accurately', () => {
   const profile = createDefaultProfile();
   profile.selectedCarId = 'hilux_dakar';
   profile.unlockedCars.push('hilux_dakar');

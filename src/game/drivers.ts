@@ -262,7 +262,7 @@ export const NAMED_RACER_ROSTER: NamedRacerProfile[] = [
   },
 ];
 
-export function formatNaira(amount: number): string {
+export function formatUsd(amount: number): string {
   const safe = Math.round(amount);
-  return `₦${safe.toLocaleString()}`;
+  return `$${safe.toLocaleString('en-US')}`;
 }

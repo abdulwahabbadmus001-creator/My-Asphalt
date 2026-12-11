@@ -5,6 +5,14 @@ export interface DriverRig {
   root: THREE.Group;
   upperBody: THREE.Group;
   headGroup: THREE.Group;
+  leftUpperArm: THREE.Mesh;
+  leftForearm: THREE.Mesh;
+  rightUpperArm: THREE.Mesh;
+  rightForearm: THREE.Mesh;
+  leftThigh: THREE.Mesh;
+  rightThigh: THREE.Mesh;
+  leftLowerLeg: THREE.Mesh;
+  rightLowerLeg: THREE.Mesh;
   suitPrimaryMat: THREE.MeshStandardMaterial;
   suitSecondaryMat: THREE.MeshStandardMaterial;
   helmetMat: THREE.MeshPhysicalMaterial;
@@ -82,6 +90,10 @@ export function buildDriverRig(driver: DriverSpec): DriverRig {
 
   // Racing Boots (left & right, heroic athletic stance)
   const bootGeo = new THREE.BoxGeometry(0.15, 0.12, 0.3);
+  let leftThigh!: THREE.Mesh;
+  let rightThigh!: THREE.Mesh;
+  let leftLowerLeg!: THREE.Mesh;
+  let rightLowerLeg!: THREE.Mesh;
   for (const side of [-1, 1]) {
     const boot = new THREE.Mesh(bootGeo, darkTrimMat);
     boot.position.set(side * 0.16, 0.06, 0.04);
@@ -98,6 +110,11 @@ export function buildDriverRig(driver: DriverSpec): DriverRig {
     lowerLeg.rotation.z = side * -0.05;
     lowerLeg.castShadow = true;
     root.add(lowerLeg);
+    if (side < 0) {
+      leftLowerLeg = lowerLeg;
+    } else {
+      rightLowerLeg = lowerLeg;
+    }
 
     // Knee pad accent
     const knee = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), suitSecondaryMat);
@@ -114,6 +131,11 @@ export function buildDriverRig(driver: DriverSpec): DriverRig {
     thigh.rotation.z = side * 0.04;
     thigh.castShadow = true;
     root.add(thigh);
+    if (side < 0) {
+      leftThigh = thigh;
+    } else {
+      rightThigh = thigh;
+    }
   }
 
   // Pelvis & racing belt
@@ -225,11 +247,43 @@ export function buildDriverRig(driver: DriverSpec): DriverRig {
     root,
     upperBody,
     headGroup,
+    leftUpperArm: lUpperArm,
+    leftForearm: lForearm,
+    rightUpperArm: rUpperArm,
+    rightForearm: rForearm,
+    leftThigh,
+    rightThigh,
+    leftLowerLeg,
+    rightLowerLeg,
     suitPrimaryMat,
     suitSecondaryMat,
     helmetMat,
     visorMat,
   };
+}
+
+export function setDriverBoardingPose(rig: DriverRig, progress: number): void {
+  const t = THREE.MathUtils.clamp(progress, 0, 1);
+  const eased = t * t * (3 - 2 * t);
+  rig.upperBody.rotation.x = THREE.MathUtils.lerp(0, -0.58, eased);
+  rig.upperBody.rotation.z = THREE.MathUtils.lerp(0, -0.08, eased);
+  rig.headGroup.rotation.x = THREE.MathUtils.lerp(0, 0.22, eased);
+  rig.headGroup.rotation.y = THREE.MathUtils.lerp(0, -0.12, eased);
+
+  rig.leftUpperArm.rotation.z = THREE.MathUtils.lerp(-0.14, -0.82, eased);
+  rig.leftForearm.rotation.x = THREE.MathUtils.lerp(-0.22, -1.05, eased);
+  rig.rightUpperArm.rotation.z = THREE.MathUtils.lerp(0.45, 0.82, eased);
+  rig.rightForearm.rotation.z = THREE.MathUtils.lerp(-0.58, -1.18, eased);
+  rig.rightForearm.rotation.x = THREE.MathUtils.lerp(0, -0.72, eased);
+
+  rig.leftThigh.rotation.x = THREE.MathUtils.lerp(0, -0.46, eased);
+  rig.rightThigh.rotation.x = THREE.MathUtils.lerp(0, -0.34, eased);
+  rig.leftLowerLeg.rotation.x = THREE.MathUtils.lerp(0, 0.72, eased);
+  rig.rightLowerLeg.rotation.x = THREE.MathUtils.lerp(0, 0.58, eased);
+}
+
+export function resetDriverBoardingPose(rig: DriverRig): void {
+  setDriverBoardingPose(rig, 0);
 }
 
 export function updateDriverRig(rig: DriverRig, driver: DriverSpec): void {

@@ -25,10 +25,11 @@ import { drawFromShuffleBag, loadShuffleBag, saveShuffleBag } from './game/rando
 import { gamepadManager } from './game/gamepad';
 import { OfflineP2PManager, type P2PConnectionStatus } from './game/p2p';
 import { finalizeRaceResults, type RaceWorld } from './game/physics';
-import { GameSceneManager } from './game/sceneManager';
+import type { GameSceneManager } from './game/sceneManager';
 import {
   buyOrEquipCombatModInProfile,
   buyOrToggleCarToolInProfile,
+  awardDailyChallengeCash,
   loadProfile,
   recruitOrSelectDriverInProfile,
   saveProfile,
@@ -92,11 +93,16 @@ const DEFAULT_PHOTO_SETTINGS: PhotoModeSettings = {
 
 function getInitialTrackFromUrl(): TrackId {
   if (typeof window === 'undefined') return 'coastal';
-  const param = new URLSearchParams(window.location.search).get('track');
+  const params = new URLSearchParams(window.location.search);
+  const ghostCode = params.get('ghost');
+  const ghostChallenge = ghostCode ? decodeGhostChallengeCode(ghostCode) : null;
+  if (ghostChallenge) return ghostChallenge.record.trackId;
+  const param = params.get('track');
   return param ? normalizeTrackId(param) : 'coastal';
 }
 
-function computeIsCssLandscapeStage(): boolean {
+function computeIsCssLandscapeStage(activeScreen: GameScreen): boolean {
+  if (activeScreen !== 'race') return false;
   if (typeof window === 'undefined') return false;
   const isTouchOrCompact =
     window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 1024;
@@ -111,6 +117,11 @@ interface ActiveRaceConfig {
   rivalIds?: string[];
   tournamentId?: TournamentId;
   raceIndex?: number;
+  dailyChallenge?: {
+    dateKey: string;
+    goldTargetSec: number;
+    rewardCash: number;
+  };
   remotePeer?: {
     name: string;
     carId: CarId;
@@ -123,7 +134,11 @@ export default function App() {
   const [screen, setScreen] = useState<GameScreen>(() => {
     if (
       typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('autostart') === '1'
+      (new URLSearchParams(window.location.search).get('autostart') === '1' ||
+        (() => {
+          const code = new URLSearchParams(window.location.search).get('ghost');
+          return code !== null && decodeGhostChallengeCode(code) !== null;
+        })())
     ) {
       return 'race';
     }
@@ -144,7 +159,7 @@ export default function App() {
   );
 
   const [isCssLandscapeStage, setIsCssLandscapeStage] = useState<boolean>(() =>
-    computeIsCssLandscapeStage()
+    computeIsCssLandscapeStage(screen)
   );
   const [tiltEnabled, setTiltEnabled] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -162,6 +177,8 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<HudTelemetry | null>(null);
   const [stuntPopups, setStuntPopups] = useState<StuntPopup[]>([]);
   const [raceResult, setRaceResult] = useState<RaceResultSummary | null>(null);
+  const [preRaceIntroActive, setPreRaceIntroActive] = useState(false);
+  const [sceneLoadError, setSceneLoadError] = useState('');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   // Photo Mode state
@@ -181,6 +198,10 @@ export default function App() {
 
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<GameSceneManager | null>(null);
+  const pendingRaceStartRef = useRef<{
+    config: ActiveRaceConfig;
+    profile: PlayerProfile;
+  } | null>(null);
   const p2pManagerRef = useRef<OfflineP2PManager | null>(null);
   const profileRef = useRef<PlayerProfile>(profile);
   const activeRaceConfigRef = useRef<ActiveRaceConfig>(activeRaceConfig);
@@ -203,7 +224,8 @@ export default function App() {
     const g = gamepadInputRef.current;
     const doubleTapActive = performance.now() < doubleTapNitroUntilRef.current;
     const autoThrottle =
-      profileRef.current.touchControlsEnabled &&
+      (profileRef.current.touchControlsEnabled ||
+        (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)) &&
       activeRaceConfigRef.current.mode !== 'splitscreen' &&
       !t.brake &&
       !k.brake;
@@ -250,6 +272,7 @@ export default function App() {
       setPhotoSettings({ ...DEFAULT_PHOTO_SETTINGS, active: false });
       setRaceResult(null);
       setStuntPopups([]);
+      setPreRaceIntroActive(true);
       setActiveTrackId(config.trackId);
       setActiveRaceConfig(config);
       setScreen('race');
@@ -260,20 +283,31 @@ export default function App() {
         sceneRef.current?.setP2PManager(null);
       }
 
-      sceneRef.current?.startRace({
-        mode: config.mode,
-        trackId: config.trackId,
-        weatherTime: config.weatherTime,
-        dailyMutator: config.dailyMutator,
-        rivalIds: config.rivalIds,
-        tournamentId: config.tournamentId,
-        raceIndex: config.raceIndex,
-        profile: activeProfile,
-        remotePeer: config.remotePeer,
-      });
+      const manager = sceneRef.current;
+      if (manager) {
+        manager.startRace({
+          mode: config.mode,
+          trackId: config.trackId,
+          weatherTime: config.weatherTime,
+          dailyMutator: config.dailyMutator,
+          rivalIds: config.rivalIds,
+          tournamentId: config.tournamentId,
+          raceIndex: config.raceIndex,
+          profile: activeProfile,
+          remotePeer: config.remotePeer,
+        });
+      } else {
+        pendingRaceStartRef.current = { config, profile: activeProfile };
+      }
     },
     [pushMergedInput]
   );
+
+  useEffect(() => {
+    if (!preRaceIntroActive) return;
+    const timer = window.setTimeout(() => setPreRaceIntroActive(false), 4500);
+    return () => window.clearTimeout(timer);
+  }, [preRaceIntroActive]);
 
   // Create persistent OfflineP2PManager once
   if (!p2pManagerRef.current) {
@@ -356,7 +390,7 @@ export default function App() {
   // Automatic CSS landscape stage listener for mobile/tablet viewports
   useEffect(() => {
     const onResize = () => {
-      const nextCssRotated = computeIsCssLandscapeStage();
+      const nextCssRotated = computeIsCssLandscapeStage(screen);
       setIsCssLandscapeStage(nextCssRotated);
       sceneRef.current?.setCssRotated(nextCssRotated);
       window.requestAnimationFrame(() => {
@@ -369,7 +403,7 @@ export default function App() {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
     };
-  }, []);
+  }, [screen]);
 
   // Capture PWA beforeinstallprompt
   useEffect(() => {
@@ -382,7 +416,27 @@ export default function App() {
   }, []);
 
   const handleRaceFinished = useCallback((world: RaceWorld) => {
-    const { summary, updatedProfile } = finalizeRaceResults(world, profileRef.current);
+    const { summary: raceSummary, updatedProfile: raceProfile } = finalizeRaceResults(world, profileRef.current);
+    const daily = activeRaceConfigRef.current.dailyChallenge;
+    let summary = raceSummary;
+    let updatedProfile = raceProfile;
+    if (daily) {
+      const dailyReward = awardDailyChallengeCash(
+        raceProfile,
+        daily.dateKey,
+        raceSummary.playerPlace,
+        raceSummary.playerBestLap,
+        daily.goldTargetSec,
+        daily.rewardCash
+      );
+      summary = {
+        ...raceSummary,
+        dailyMedal: dailyReward.medal,
+        dailyBonusCash: dailyReward.bonusCash,
+        totalCashEarned: raceSummary.totalCashEarned + dailyReward.bonusCash,
+      };
+      updatedProfile = dailyReward.profile;
+    }
     setProfile(updatedProfile);
     setRaceResult(summary);
     setScreen('podium');
@@ -402,36 +456,72 @@ export default function App() {
     const el = canvasContainerRef.current;
     if (!el) return;
 
-    const manager = new GameSceneManager(el, {
-      onTelemetry: (t) => setTelemetry(t),
-      onStuntPopups: handleStuntPopups,
-      onRaceFinished: handleRaceFinished,
-    });
-    sceneRef.current = manager;
-    manager.setCssRotated(computeIsCssLandscapeStage());
-    manager.setQuality(profileRef.current.graphicsQuality);
+    let cancelled = false;
+    let manager: GameSceneManager | null = null;
+    void import('./game/sceneManager')
+      .then(({ GameSceneManager: SceneManager }) => {
+        if (cancelled) return;
+        manager = new SceneManager(el, {
+          onTelemetry: (t) => setTelemetry(t),
+          onStuntPopups: handleStuntPopups,
+          onRaceFinished: handleRaceFinished,
+        });
+        sceneRef.current = manager;
+        manager.setCssRotated(computeIsCssLandscapeStage(screen));
+        manager.setQuality(profileRef.current.graphicsQuality);
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
-      const tid = getInitialTrackFromUrl();
-      setActiveTrackId(tid);
-      setActiveRaceConfig({ mode: 'quick', trackId: tid });
-      manager.startRace({ mode: 'quick', trackId: tid, profile: profileRef.current });
-    } else {
-      const p = profileRef.current;
-      const hasAero = (p.equippedTools[p.selectedCarId] ?? []).includes('aero');
-      manager.showShowroom(
-        p.selectedCarId,
-        p.customizations[p.selectedCarId],
-        hasAero,
-        p.selectedDriverId,
-        'title'
-      );
-    }
+        const pendingRace = pendingRaceStartRef.current;
+        if (pendingRace) {
+          pendingRaceStartRef.current = null;
+          if (pendingRace.config.mode === 'p2p' && p2pManagerRef.current) {
+            manager.setP2PManager(p2pManagerRef.current);
+          }
+          setPreRaceIntroActive(true);
+          manager.startRace({
+            ...pendingRace.config,
+            profile: pendingRace.profile,
+          });
+          return;
+        }
 
+        const params = new URLSearchParams(window.location.search);
+        const ghostCode = params.get('ghost');
+        const ghostChallenge = ghostCode ? decodeGhostChallengeCode(ghostCode) : null;
+        if (ghostChallenge) {
+          saveTrackGhost(ghostChallenge.record);
+          setPreRaceIntroActive(true);
+          const tid = ghostChallenge.record.trackId;
+          setActiveTrackId(tid);
+          setActiveRaceConfig({ mode: 'quick', trackId: tid });
+          manager.startRace({ mode: 'quick', trackId: tid, profile: profileRef.current });
+        } else if (params.get('autostart') === '1') {
+          setPreRaceIntroActive(true);
+          const tid = getInitialTrackFromUrl();
+          setActiveTrackId(tid);
+          setActiveRaceConfig({ mode: 'quick', trackId: tid });
+          manager.startRace({ mode: 'quick', trackId: tid, profile: profileRef.current });
+        } else {
+          const p = profileRef.current;
+          const hasAero = (p.equippedTools[p.selectedCarId] ?? []).includes('aero');
+          manager.showShowroom(
+            p.selectedCarId,
+            p.customizations[p.selectedCarId],
+            hasAero,
+            p.selectedDriverId,
+            'title'
+          );
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.error('Unable to initialize the 3D race scene.', error);
+          setSceneLoadError('The 3D race scene could not be initialized. Please reload the game.');
+        }
+      });
     return () => {
+      cancelled = true;
       p2pManagerRef.current?.close();
-      manager.dispose();
+      manager?.dispose();
       sceneRef.current = null;
     };
   }, [handleRaceFinished, handleStuntPopups]);
@@ -768,6 +858,11 @@ export default function App() {
       trackId: daily.trackId,
       weatherTime: daily.weatherTime,
       dailyMutator: daily.mutator,
+      dailyChallenge: {
+        dateKey: daily.dateKey,
+        goldTargetSec: daily.goldTargetSec,
+        rewardCash: daily.rewardCash,
+      },
     });
   };
 
@@ -794,8 +889,11 @@ export default function App() {
     const ghost = loadTrackGhost(trackId);
     if (!ghost) return null;
     const code = encodeGhostChallengeCode(ghost, profile.customizations[ghost.carId]);
+    const challengeUrl = new URL(window.location.href);
+    challengeUrl.search = '';
+    challengeUrl.searchParams.set('ghost', code);
     try {
-      await navigator.clipboard?.writeText(code);
+      await navigator.clipboard?.writeText(challengeUrl.toString());
     } catch {
       // Clipboard may be restricted
     }
@@ -990,6 +1088,14 @@ export default function App() {
     >
       {/* Persistent Full-Screen 3D WebGL Canvas */}
       <div ref={canvasContainerRef} className="fixed inset-0 h-full w-full" />
+      {sceneLoadError && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 top-1/2 z-50 -translate-y-1/2 rounded-2xl border border-rose-400/60 bg-slate-950/95 p-5 text-center text-sm font-bold text-rose-200 shadow-2xl sm:inset-x-1/4"
+        >
+          {sceneLoadError}
+        </div>
+      )}
 
       {/* Title Screen */}
       {screen === 'title' && (
@@ -1039,7 +1145,6 @@ export default function App() {
           }}
           onStartDailyChallenge={handleStartDailyChallenge}
           onRandomizedQuickRace={handleRandomizedQuickRace}
-          onCycleCar={handleCycleCar}
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
           onToggleQuality={handleToggleQuality}
@@ -1131,7 +1236,14 @@ export default function App() {
           paused={paused}
           muted={profile.muted}
           musicEnabled={profile.musicEnabled}
-          touchControlsEnabled={profile.touchControlsEnabled}
+          touchControlsEnabled={
+            profile.touchControlsEnabled || window.matchMedia('(pointer: coarse)').matches
+          }
+          preRaceIntroActive={preRaceIntroActive}
+          onSkipIntro={() => {
+            setPreRaceIntroActive(false);
+            sceneRef.current?.skipPreRaceIntro();
+          }}
           isCssRotated={isCssLandscapeStage}
           tiltEnabled={tiltEnabled}
           tiltSupported={tiltSteering.isSupported()}

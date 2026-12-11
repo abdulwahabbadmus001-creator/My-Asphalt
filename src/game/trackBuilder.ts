@@ -247,7 +247,7 @@ export function buildTrackScene(
     disposables.push(puddleMat);
     puddleMaterials.push(puddleMat);
 
-    const puddleCount = quality === 'high' ? 24 : 14;
+    const puddleCount = quality === 'low' ? 14 : quality === 'ultra' ? 32 : 24;
     for (let i = 0; i < puddleCount; i++) {
       const s = ((i + 0.35) / puddleCount) * track.totalLength;
       const smp = sampleTrackAtDistance(track, s);
@@ -522,7 +522,7 @@ export function buildTrackScene(
   }
 
   // 10. Instanced Environment Scenery
-  const propStep = quality === 'high' ? 5 : 8;
+  const propStep = quality === 'low' ? 8 : quality === 'ultra' ? 4 : 5;
   const dummy = new THREE.Object3D();
 
   if (trackId === 'coastal') {
@@ -807,7 +807,7 @@ export function buildTrackScene(
     const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
     disposables.push(bTex, bGeo, bMat, lampPoleGeo, lampPoleMat, lampGlowGeo, lampGlowMat);
 
-    const bStep = quality === 'high' ? 7 : 11;
+    const bStep = quality === 'low' ? 11 : quality === 'ultra' ? 5 : 7;
     const bCount = Math.ceil(track.samples.length / bStep) * 2;
     const buildings = new THREE.InstancedMesh(bGeo, bMat, bCount);
     let bIdx = 0;
@@ -830,7 +830,7 @@ export function buildTrackScene(
     buildings.count = bIdx;
     group.add(buildings);
 
-    const lampStep = quality === 'high' ? 10 : 16;
+    const lampStep = quality === 'low' ? 16 : quality === 'ultra' ? 8 : 10;
     const lCount = Math.ceil(track.samples.length / lampStep) * 2;
     const poles = new THREE.InstancedMesh(lampPoleGeo, lampPoleMat, lCount);
     const bulbs = new THREE.InstancedMesh(lampGlowGeo, lampGlowMat, lCount);
@@ -864,7 +864,7 @@ export function buildTrackScene(
   // 11. Dynamic Particle-Based Rain Streaks for Rainy Neon Night City
   let rainSystem: TrackVisualObjects['rainSystem'] = null;
   if (trackId === 'night') {
-    const rainCount = quality === 'high' ? 580 : 240;
+    const rainCount = quality === 'low' ? 240 : quality === 'ultra' ? 800 : 580;
     const dropGeo = new THREE.BoxGeometry(0.032, 1.85, 0.032);
     const dropMat = new THREE.MeshBasicMaterial({
       color: 0xcffafe,

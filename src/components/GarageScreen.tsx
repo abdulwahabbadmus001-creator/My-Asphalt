@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Cpu, Flame, Globe2, Lock, Palette, Sparkles, Wrench } from 'lucide-react';
+import { ArrowLeft, Check, Cpu, Flame, Globe2, Lock, Palette, Sparkles, Wrench, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   CALIPER_SWATCHES,
@@ -110,16 +110,18 @@ export function GarageScreen({
   };
 
   return (
-    <div className="pointer-events-none safe-area-pad compact-landscape-pad fixed inset-0 z-10 flex flex-col justify-between overflow-y-auto p-3 sm:p-5">
+    <div className="game-panel-screen garage-panel pointer-events-none safe-area-pad compact-landscape-pad fixed inset-0 z-10 flex flex-col justify-between overflow-y-auto p-3 sm:p-5">
       {/* Top Bar */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="screen-panel-header sticky top-0 flex items-center justify-between gap-3">
         <div className="pointer-events-auto flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
+            aria-label="Close garage"
             className="carbon-panel flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-slate-100 transition hover:border-cyan-400"
           >
-            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <ArrowLeft className="arrow-back h-4 w-4 shrink-0" />
+            <X className="close-icon h-4 w-4 shrink-0" />
             <span>Back</span>
           </button>
           <div>
