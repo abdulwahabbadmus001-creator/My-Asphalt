@@ -46,7 +46,13 @@ export default defineConfig(() => {
           walk(distDir);
 
           const swContent = fs.readFileSync(swPath, 'utf8');
+          const deploymentId = process.env.VERCEL_GIT_COMMIT_SHA
+            ? process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 12)
+            : process.env.npm_package_version ?? 'local';
           const updatedSw = swContent.replace(
+            /const CACHE_NAME = '[^']+';/,
+            `const CACHE_NAME = 'my-asphalt-offline-${deploymentId}';`
+          ).replace(
             /const PRECACHE_ASSETS = \[[\s\S]*?\];/,
             `const PRECACHE_ASSETS = ${JSON.stringify(Array.from(new Set(collected)))};`
           );

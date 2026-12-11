@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-asphalt-offline-v3';
+const CACHE_NAME = 'my-asphalt-offline-v4';
 const PRECACHE_ASSETS = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -32,19 +32,23 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      caches.match('/index.html', { ignoreSearch: true }).then((cached) => {
-        const networkUpdate = fetch(request)
-          .then((response) => {
-            if (response && response.status === 200) {
-              const clone = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
-            }
-            return response;
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.match('/index.html', { ignoreSearch: true }).then((cached) => {
+            if (cached) return cached;
+            return new Response('My Asphalt is unavailable offline.', {
+              status: 503,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            });
           })
-          .catch(() => cached);
-
-        return cached || networkUpdate;
-      })
+        )
     );
     return;
   }
