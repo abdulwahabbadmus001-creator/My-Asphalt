@@ -21,6 +21,15 @@ export default defineConfig(() => {
           const distDir = path.resolve(import.meta.dirname, 'dist');
           const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
+          const deploymentInfo = {
+            commit: process.env.VERCEL_GIT_COMMIT_SHA ?? 'local',
+            branch: process.env.VERCEL_GIT_COMMIT_REF ?? 'local',
+          };
+          fs.writeFileSync(
+            path.join(distDir, 'deployment.json'),
+            JSON.stringify(deploymentInfo),
+            'utf8'
+          );
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
